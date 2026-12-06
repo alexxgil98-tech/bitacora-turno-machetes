@@ -1,0 +1,2959 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bitácora Entrega de Turno / Estatus de Líneas</title>
+
+  <!-- Fuente Inter con fallback seguro del sistema si no hay conexión -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS (si falla el CDN, las clases utilitarias base y estilos propios mantienen el diseño operativo) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if (typeof window.tailwind !== 'undefined') {
+      window.tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            },
+            colors: {
+              corporativo: {
+                900: '#164b80',
+                800: '#1f64a8',
+                700: '#2b74b8',
+                600: '#3582ca',
+                100: '#e7f2fc',
+                50: '#f4f9fe',
+              }
+            }
+          }
+        }
+      };
+    }
+  </script>
+
+  <style>
+    /* Estilos base resilientes sin depender exclusivamente de un CDN externo */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    .bg-corporativo-900 { background-color: #164b80; }
+    .bg-corporativo-800 { background-color: #1f64a8; }
+    .bg-corporativo-700 { background-color: #2b74b8; }
+    .bg-corporativo-100 { background-color: #e7f2fc; }
+    .bg-corporativo-50 { background-color: #f4f9fe; }
+    .text-corporativo-900 { color: #164b80; }
+    .text-corporativo-800 { color: #1f64a8; }
+    .text-corporativo-100 { color: #e7f2fc; }
+    .border-corporativo-800 { border-color: #1f64a8; }
+
+    /* Tarjetas cómodas en celular (<640px) y tabla limpia en PC/tablet (>=640px) */
+    @media (max-width: 639.98px) {
+      table.format-table thead {
+        display: none;
+      }
+
+      table.format-table tbody tr[data-machine-id] {
+        display: block;
+        border-bottom: 2px solid #cbd5e1;
+        padding: 0.7rem 0.75rem;
+        background-color: #ffffff;
+      }
+
+      table.format-table tbody tr[data-machine-id] td {
+        display: block;
+        border: none !important;
+        padding: 0.25rem 0 !important;
+        width: 100% !important;
+      }
+
+      table.format-table tbody tr[data-machine-id] td[data-mobile-label]::before {
+        content: attr(data-mobile-label);
+        display: block;
+        font-size: 0.6875rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        margin-bottom: 0.15rem;
+      }
+
+      table.format-table tbody tr[data-machine-id] td[data-mobile-label="MÁQUINA / LÍNEA"]::before {
+        display: none;
+      }
+
+      table.format-table tbody tr[data-inline-add-row="true"] {
+        display: block;
+        padding: 0.7rem 0.75rem;
+        border-bottom: 2px solid #93c5fd;
+      }
+
+      table.format-table tbody tr[data-inline-add-row="true"] td {
+        display: block;
+        border: none !important;
+        padding: 0.25rem 0 !important;
+      }
+
+      .cell-input {
+        background-color: #f8fafc;
+        border-color: #e2e8f0;
+        padding: 0.55rem 0.65rem;
+        font-size: 0.9375rem;
+      }
+    }
+
+    /* Inputs discretos dentro de celdas de tabla */
+    .cell-input {
+      width: 100%;
+      background-color: transparent;
+      border: 1px solid transparent;
+      border-radius: 0.375rem;
+      padding: 0.45rem 0.55rem;
+      font-size: 0.875rem;
+      line-height: 1.35;
+      color: #0f172a;
+      transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .cell-input:hover {
+      background-color: #f8fafc;
+      border-color: #cbd5e1;
+    }
+
+    .cell-input:focus {
+      outline: none;
+      background-color: #ffffff;
+      border-color: #1f64a8;
+      box-shadow: 0 0 0 2px rgba(31, 100, 168, 0.16);
+    }
+
+    .cell-input::placeholder {
+      color: #94a3b8;
+      font-size: 0.8125rem;
+    }
+
+    /* Edición en línea del nombre de máquina */
+    .machine-rename-input {
+      width: 100%;
+      background-color: #ffffff;
+      border: 1.5px solid #1f64a8;
+      border-radius: 0.375rem;
+      padding: 0.3rem 0.5rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: #0f172a;
+      box-shadow: 0 0 0 2px rgba(31, 100, 168, 0.16);
+    }
+
+    .machine-rename-input:focus {
+      outline: none;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Estilos dedicados a impresión / exportar a PDF */
+    @media print {
+      @page {
+        size: letter portrait;
+        margin: 0.8cm;
+      }
+
+      body {
+        background-color: #ffffff !important;
+        color: #000000 !important;
+        font-size: 10pt;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .print-container {
+        max-width: 100% !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+      }
+
+      .print-section {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        margin-bottom: 10pt !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        border: 1px solid #164b80 !important;
+      }
+
+      .print-banner {
+        background-color: #1f64a8 !important;
+        color: #ffffff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        padding: 5pt 8pt !important;
+        font-size: 9.5pt !important;
+        font-weight: 700 !important;
+      }
+
+      .print-col-head {
+        background-color: #2b74b8 !important;
+        color: #ffffff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+        font-size: 8.5pt !important;
+        padding: 4pt 6pt !important;
+      }
+
+      table.format-table th,
+      table.format-table td {
+        border: 1px solid #94a3b8 !important;
+        padding: 3.5pt 6pt !important;
+        font-size: 8.8pt !important;
+        line-height: 1.25 !important;
+      }
+
+      .cell-input {
+        padding: 1pt 2pt !important;
+        font-size: 8.8pt !important;
+        line-height: 1.25 !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: transparent !important;
+      }
+
+      .cell-input::placeholder {
+        color: transparent !important;
+      }
+
+      textarea.notes-area {
+        border: 1px solid #94a3b8 !important;
+        min-height: 95pt !important;
+        padding: 6pt !important;
+        font-size: 9pt !important;
+        background: #ffffff !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Barra superior fija de herramientas (oculta al imprimir) -->
+  <header class="no-print sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200 shadow-xs">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+
+        <!-- Título, estado de sincronización y progreso -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-lg bg-corporativo-800 text-white flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight truncate">
+                Bitácora Entrega de Turno / Estatus de Líneas
+              </h1>
+              <div class="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 mt-0.5">
+                <span id="sync-status" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">
+                  <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400 inline-block"></span>
+                  <span id="sync-text">Modo local · TURNO-GENERAL</span>
+                </span>
+                <span id="pending-badge" class="hidden inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-semibold">
+                  0 pendientes
+                </span>
+                <span class="text-slate-300">•</span>
+                <span id="save-status" class="text-emerald-700 font-medium">Guardado automático activo</span>
+                <span class="text-slate-300">•</span>
+                <span id="progress-label" class="font-medium text-slate-600">0% diligenciado</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Barra de progreso compacta -->
+          <div class="w-full sm:w-44 lg:w-44">
+            <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden" title="Progreso de líneas diligenciadas">
+              <div id="progress-bar" class="h-full bg-corporativo-700 transition-all duration-300 rounded-full" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botones de acción principales -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            id="btn-cloud-config"
+            class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 transition cursor-pointer"
+          >
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+            </svg>
+            <span>Nube / Sincronización</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-manage-machines"
+            class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-corporativo-800 text-white hover:bg-corporativo-900 transition cursor-pointer"
+          >
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
+            <span>Gestionar máquinas</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-copy-summary"
+            class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg bg-corporativo-50 text-corporativo-800 border border-corporativo-700/25 hover:bg-corporativo-100 transition cursor-pointer"
+          >
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            <span>Copiar resumen</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-export-json"
+            class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition cursor-pointer"
+            title="Exportar respaldo JSON"
+          >
+            <span>Exportar JSON</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-import-json"
+            class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition cursor-pointer"
+            title="Importar respaldo JSON"
+          >
+            <span>Importar JSON</span>
+          </button>
+          <input type="file" id="import-json-input" accept=".json,application/json" class="hidden" />
+
+          <button
+            type="button"
+            id="btn-print-pdf"
+            class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-corporativo-700 text-white hover:bg-corporativo-800 transition cursor-pointer"
+          >
+            <span>Imprimir / PDF</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-clear-form"
+            class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg bg-white text-rose-700 border border-rose-200 hover:bg-rose-50 transition cursor-pointer"
+          >
+            <span>Limpiar turno</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Fila secundaria: Sala compartida, buscador y navegación por secciones -->
+      <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center gap-2">
+        <!-- Selector de Sala / Código -->
+        <div class="flex flex-wrap items-center gap-1.5 bg-corporativo-50 border border-corporativo-800/20 rounded-lg px-2.5 py-1.5 shrink-0">
+          <label for="room-code-input" class="text-[11px] font-bold text-corporativo-900 uppercase shrink-0">
+            Sala:
+          </label>
+          <input
+            type="text"
+            id="room-code-input"
+            maxlength="40"
+            placeholder="TURNO-GENERAL"
+            class="w-36 sm:w-40 text-xs sm:text-sm font-bold text-slate-900 bg-white border border-slate-300 rounded-md px-2 py-1 uppercase focus:outline-none focus:border-corporativo-800"
+          />
+          <button
+            type="button"
+            id="btn-apply-room"
+            class="px-2.5 py-1 text-xs font-semibold rounded-md bg-corporativo-800 text-white hover:bg-corporativo-900 transition cursor-pointer"
+          >
+            Cambiar
+          </button>
+          <button
+            type="button"
+            id="btn-copy-room-link"
+            class="px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-corporativo-800 border border-corporativo-700/30 hover:bg-corporativo-100 transition cursor-pointer"
+            title="Copiar enlace con ?sala=..."
+          >
+            Copiar enlace
+          </button>
+        </div>
+
+        <!-- Buscador por máquina, orden, montaje u observación -->
+        <div class="relative w-full lg:w-64 shrink-0">
+          <input
+            type="search"
+            id="search-machine"
+            placeholder="Buscar máquina, orden, montaje u obs..."
+            aria-label="Buscar máquina, orden, montaje u observación"
+            class="w-full pl-3 pr-8 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-corporativo-800"
+          />
+          <button
+            type="button"
+            id="btn-clear-search"
+            title="Limpiar búsqueda"
+            class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+
+        <!-- Atajos rápidos a secciones -->
+        <nav aria-label="Ir a sección" class="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
+          <button type="button" data-jump="#sec-1" class="jump-btn shrink-0 px-2.5 py-1 text-xs font-medium rounded-md bg-slate-100 text-slate-700 hover:bg-corporativo-100 hover:text-corporativo-900 transition cursor-pointer">1. Corte</button>
+          <button type="button" data-jump="#sec-2" class="jump-btn shrink-0 px-2.5 py-1 text-xs font-medium rounded-md bg-slate-100 text-slate-700 hover:bg-corporativo-100 hover:text-corporativo-900 transition cursor-pointer">2. Estampado</button>
+          <button type="button" data-jump="#sec-3" class="jump-btn shrink-0 px-2.5 py-1 text-xs font-medium rounded-md bg-slate-100 text-slate-700 hover:bg-corporativo-100 hover:text-corporativo-900 transition cursor-pointer">3. Laminación</button>
+          <button type="button" data-jump="#sec-4" class="jump-btn shrink-0 px-2.5 py-1 text-xs font-medium rounded-md bg-slate-100 text-slate-700 hover:bg-corporativo-100 hover:text-corporativo-900 transition cursor-pointer">4. Perímetro</button>
+          <button type="button" data-jump="#sec-5" class="jump-btn shrink-0 px-2.5 py-1 text-xs font-medium rounded-md bg-slate-100 text-slate-700 hover:bg-corporativo-100 hover:text-corporativo-900 transition cursor-pointer">5. Rayado y Forja</button>
+          <button type="button" data-jump="#sec-6" class="jump-btn shrink-0 px-2.5 py-1 text-xs font-medium rounded-md bg-slate-100 text-slate-700 hover:bg-corporativo-100 hover:text-corporativo-900 transition cursor-pointer">6. Temple</button>
+          <button type="button" data-jump="#sec-7" class="jump-btn shrink-0 px-2.5 py-1 text-xs font-medium rounded-md bg-slate-100 text-slate-700 hover:bg-corporativo-100 hover:text-corporativo-900 transition cursor-pointer">7. Revenido</button>
+          <button type="button" data-jump="#sec-8" class="jump-btn shrink-0 px-2.5 py-1 text-xs font-medium rounded-md bg-slate-100 text-slate-700 hover:bg-corporativo-100 hover:text-corporativo-900 transition cursor-pointer">8. Notas</button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenedor principal del formato -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-2 sm:px-6 py-4 sm:py-6">
+    <div class="print-container bg-white rounded-xl shadow-sm border border-corporativo-800/30 overflow-hidden">
+
+      <!-- Encabezado principal del formato -->
+      <div class="bg-corporativo-800 text-white px-4 py-3 flex items-center justify-between gap-2 print-banner">
+        <h2 class="text-sm sm:text-lg font-bold tracking-wide uppercase">
+          BITÁCORA ENTREGA DE TURNO / ESTATUS DE LÍNEAS
+        </h2>
+        <span id="room-pill-header" class="hidden sm:inline-block text-xs font-semibold bg-white/15 px-2.5 py-1 rounded-md no-print">
+          Sala: TURNO-GENERAL
+        </span>
+      </div>
+
+      <!-- Bloque de fecha/hora de registro y datos complementarios de entrega de turno -->
+      <div class="border-b border-corporativo-800/25 bg-corporativo-50/60 p-3 sm:p-4">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+          <!-- FECHA / HORA REGISTRO -->
+          <div class="md:col-span-5 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 bg-white border border-slate-300 rounded-lg p-2">
+            <label for="fecha-hora-registro" class="text-xs font-bold text-corporativo-900 uppercase tracking-tight shrink-0">
+              FECHA / HORA REGISTRO
+            </label>
+            <div class="flex items-center gap-1.5 flex-1 min-w-0">
+              <input
+                type="datetime-local"
+                id="fecha-hora-registro"
+                class="w-full text-sm font-medium text-slate-900 bg-transparent border border-slate-200 rounded-md px-2 py-1 focus:outline-none focus:border-corporativo-800"
+              />
+              <button
+                type="button"
+                id="btn-now"
+                title="Poner fecha y hora actual"
+                class="no-print shrink-0 px-2.5 py-1 text-xs font-semibold rounded-md bg-corporativo-100 text-corporativo-900 hover:bg-corporativo-800 hover:text-white transition cursor-pointer"
+              >
+                Ahora
+              </button>
+            </div>
+          </div>
+
+          <!-- Campos complementarios de turno -->
+          <div class="md:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+              <label for="turno-input" class="block text-[11px] font-semibold text-slate-500 uppercase">
+                Turno
+              </label>
+              <select
+                id="turno-input"
+                class="w-full text-sm font-medium text-slate-800 bg-transparent focus:outline-none"
+              >
+                <option value="">Seleccionar...</option>
+                <option value="Turno 1 (Mañana)">Turno 1 (Mañana)</option>
+                <option value="Turno 2 (Tarde)">Turno 2 (Tarde)</option>
+                <option value="Turno 3 (Noche)">Turno 3 (Noche)</option>
+                <option value="Turno Extra / Especial">Turno Extra / Especial</option>
+              </select>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+              <label for="entrega-input" class="block text-[11px] font-semibold text-slate-500 uppercase">
+                Entrega
+              </label>
+              <input
+                type="text"
+                id="entrega-input"
+                placeholder="Quien entrega"
+                class="w-full text-sm text-slate-800 bg-transparent focus:outline-none placeholder:text-slate-400"
+              />
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+              <label for="recibe-input" class="block text-[11px] font-semibold text-slate-500 uppercase">
+                Recibe
+              </label>
+              <input
+                type="text"
+                id="recibe-input"
+                placeholder="Quien recibe"
+                class="w-full text-sm text-slate-800 bg-transparent focus:outline-none placeholder:text-slate-400"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Contenedor dinámico de las secciones 1 a 7 -->
+      <div id="sections-container" class="p-2.5 sm:p-4 space-y-5"></div>
+
+      <!-- Sección 8: NOTAS Y NOVEDADES DEL TURNO -->
+      <section id="sec-8" class="print-section mx-2.5 sm:mx-4 mb-4 rounded-lg border border-corporativo-800/30 overflow-hidden bg-white">
+        <div class="bg-corporativo-800 text-white px-3.5 py-2 text-xs sm:text-sm font-bold uppercase tracking-wide print-banner">
+          8. NOTAS Y NOVEDADES DEL TURNO
+        </div>
+        <div class="p-3">
+          <label for="notas-turno" class="sr-only">Notas y novedades del turno</label>
+          <textarea
+            id="notas-turno"
+            rows="6"
+            placeholder="Escriba aquí las notas y novedades del turno, cambios de programación, paradas, mantenimiento o seguridad..."
+            class="notes-area w-full rounded-lg border border-slate-200 bg-slate-50/40 p-3 text-sm text-slate-900 leading-relaxed focus:bg-white focus:outline-none focus:border-corporativo-800 resize-y"
+          ></textarea>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="no-print max-w-6xl w-full mx-auto px-4 py-4 text-center text-xs text-slate-500">
+    Bitácora Entrega de Turno / Estatus de Líneas • Guardado local automático, BroadcastChannel entre pestañas y sincronización en vivo vía Firebase.
+  </footer>
+
+  <!-- Modal Nube / Sincronización -->
+  <div
+    id="cloud-config-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="cloud-config-title"
+    class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 p-3 sm:p-5"
+  >
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-corporativo-800 text-white px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+        <div>
+          <h3 id="cloud-config-title" class="text-base sm:text-lg font-bold">
+            Nube / Sincronización (PC ↔ Celular)
+          </h3>
+          <p class="text-xs text-corporativo-100 mt-0.5">
+            BroadcastChannel actúa al instante entre pestañas del navegador; configura Firebase para sincronizar entre PC y celular.
+          </p>
+        </div>
+        <button
+          type="button"
+          id="btn-close-cloud-modal"
+          class="text-white/80 hover:text-white px-2.5 py-1 rounded-lg hover:bg-white/10 transition cursor-pointer text-lg leading-none"
+          aria-label="Cerrar configuración de sincronización"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 text-sm">
+        <div class="rounded-xl bg-corporativo-50 border border-corporativo-800/20 p-3.5 text-xs text-slate-700 space-y-1">
+          <div class="font-bold text-corporativo-900 text-sm">Cómo sincronizar PC y celular:</div>
+          <p>1. En Firebase Console, crea o abre un proyecto y habilita <strong>Realtime Database</strong> o <strong>Cloud Firestore</strong>.</p>
+          <p>2. Copia tu objeto <code>firebaseConfig</code> (o JSON) y pégalo abajo. Si no hay conexión o se editan datos sin señal, se guardan en cola de <code>pendientes</code> y se envían al reconectar.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="cloud-engine-select" class="block text-xs font-bold text-slate-700 uppercase mb-1">
+              Motor de Firebase
+            </label>
+            <select
+              id="cloud-engine-select"
+              class="w-full text-sm font-medium bg-white border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-corporativo-800"
+            >
+              <option value="rtdb">Realtime Database</option>
+              <option value="firestore">Cloud Firestore</option>
+            </select>
+          </div>
+          <div>
+            <label for="cloud-room-input" class="block text-xs font-bold text-slate-700 uppercase mb-1">
+              Código de Sala
+            </label>
+            <input
+              type="text"
+              id="cloud-room-input"
+              placeholder="TURNO-GENERAL"
+              class="w-full text-sm font-semibold uppercase bg-white border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-corporativo-800"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label for="cloud-paste-config" class="block text-xs font-bold text-slate-700 uppercase mb-1">
+            Pegar objeto firebaseConfig o JSON
+          </label>
+          <textarea
+            id="cloud-paste-config"
+            rows="4"
+            placeholder='{ "apiKey": "...", "authDomain": "...", "databaseURL": "https://...", "projectId": "...", "appId": "..." }'
+            class="w-full text-xs font-mono bg-slate-50 border border-slate-300 rounded-lg p-2.5 focus:bg-white focus:outline-none focus:border-corporativo-800"
+          ></textarea>
+          <div class="mt-1.5 flex justify-end">
+            <button
+              type="button"
+              id="btn-parse-pasted-config"
+              class="px-3 py-1 text-xs font-semibold rounded-md bg-slate-200 text-slate-800 hover:bg-slate-300 transition cursor-pointer"
+            >
+              Cargar campos desde texto
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="cfg-apiKey" class="block text-xs font-semibold text-slate-600 mb-1">apiKey *</label>
+            <input type="text" id="cfg-apiKey" class="w-full text-xs font-mono border border-slate-300 rounded-lg px-2.5 py-2" placeholder="AIzaSy..." />
+          </div>
+          <div>
+            <label for="cfg-projectId" class="block text-xs font-semibold text-slate-600 mb-1">projectId *</label>
+            <input type="text" id="cfg-projectId" class="w-full text-xs font-mono border border-slate-300 rounded-lg px-2.5 py-2" placeholder="mi-proyecto-firebase" />
+          </div>
+          <div>
+            <label for="cfg-databaseURL" class="block text-xs font-semibold text-slate-600 mb-1">databaseURL (Realtime Database)</label>
+            <input type="text" id="cfg-databaseURL" class="w-full text-xs font-mono border border-slate-300 rounded-lg px-2.5 py-2" placeholder="https://...-default-rtdb.firebaseio.com" />
+          </div>
+          <div>
+            <label for="cfg-authDomain" class="block text-xs font-semibold text-slate-600 mb-1">authDomain</label>
+            <input type="text" id="cfg-authDomain" class="w-full text-xs font-mono border border-slate-300 rounded-lg px-2.5 py-2" placeholder="mi-proyecto.firebaseapp.com" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="cfg-appId" class="block text-xs font-semibold text-slate-600 mb-1">appId</label>
+            <input type="text" id="cfg-appId" class="w-full text-xs font-mono border border-slate-300 rounded-lg px-2.5 py-2" placeholder="1:123456789:web:abcdef" />
+          </div>
+        </div>
+
+        <div id="cloud-test-result" class="hidden rounded-lg p-3 text-xs font-medium leading-relaxed"></div>
+      </div>
+
+      <div class="px-4 sm:px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          id="btn-disconnect-cloud"
+          class="px-3 py-2 text-xs sm:text-sm font-medium rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+        >
+          Desactivar Firebase (solo local / pestañas)
+        </button>
+
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            id="btn-test-cloud"
+            class="px-3.5 py-2 text-xs sm:text-sm font-semibold rounded-lg border border-corporativo-700/30 bg-corporativo-50 text-corporativo-900 hover:bg-corporativo-100 transition cursor-pointer"
+          >
+            Probar conexión
+          </button>
+          <button
+            type="button"
+            id="btn-save-cloud"
+            class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 transition cursor-pointer"
+          >
+            Guardar configuración
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Banner de notificación / toast -->
+  <div
+    id="toast-banner"
+    role="status"
+    aria-live="polite"
+    class="no-print fixed bottom-5 right-5 z-50 max-w-sm bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg border border-slate-700 flex items-center gap-2.5 opacity-0 pointer-events-none translate-y-2 transition-all duration-200"
+  >
+    <span id="toast-icon" class="text-emerald-400 font-bold">✓</span>
+    <span id="toast-message">Listo</span>
+  </div>
+
+  <!-- Modal de confirmación para limpiar turno -->
+  <div
+    id="clear-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="clear-modal-title"
+    class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4"
+  >
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-slate-200">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 font-bold">
+          !
+        </div>
+        <div>
+          <h3 id="clear-modal-title" class="text-base font-bold text-slate-900">
+            ¿Limpiar turno?
+          </h3>
+          <p class="text-sm text-slate-600 mt-1">
+            Se borrarán las órdenes, montajes, observaciones/perímetro y notas del turno actual. <strong>Se conservará la plantilla de máquinas</strong>.
+          </p>
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end gap-2.5">
+        <button
+          type="button"
+          id="btn-cancel-clear"
+          class="px-4 py-2 text-sm font-medium rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          id="btn-confirm-clear"
+          class="px-4 py-2 text-sm font-semibold rounded-lg bg-rose-600 text-white hover:bg-rose-700 cursor-pointer"
+        >
+          Sí, limpiar turno
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de confirmación genérica -->
+  <div
+    id="action-confirm-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="action-confirm-title"
+    class="no-print fixed inset-0 z-60 hidden items-center justify-center bg-slate-900/60 p-4"
+  >
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center shrink-0 font-bold">
+          !
+        </div>
+        <div>
+          <h3 id="action-confirm-title" class="text-base font-bold text-slate-900">
+            Confirmar acción
+          </h3>
+          <p id="action-confirm-desc" class="text-sm text-slate-600 mt-1">
+            ¿Desea continuar?
+          </p>
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end gap-2.5">
+        <button
+          type="button"
+          id="btn-action-cancel"
+          class="px-4 py-2 text-sm font-medium rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 cursor-pointer"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          id="btn-action-accept"
+          class="px-4 py-2 text-sm font-semibold rounded-lg bg-rose-600 text-white hover:bg-rose-700 cursor-pointer"
+        >
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal gestor de máquinas -->
+  <div
+    id="manage-machines-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="manage-machines-title"
+    class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 p-3 sm:p-5"
+  >
+    <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-corporativo-800 text-white px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+        <div>
+          <h3 id="manage-machines-title" class="text-base sm:text-lg font-bold">
+            Gestionar máquinas
+          </h3>
+          <p class="text-xs text-corporativo-100 mt-0.5">
+            Añade, renombra, reordena (subir/bajar), quita o restaura el catálogo original de máquinas.
+          </p>
+        </div>
+        <button
+          type="button"
+          id="btn-close-manage-modal"
+          class="text-white/80 hover:text-white px-2.5 py-1 rounded-lg hover:bg-white/10 transition cursor-pointer text-lg leading-none"
+          aria-label="Cerrar gestor de máquinas"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="p-3 sm:px-6 sm:py-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div class="sm:w-64 shrink-0">
+          <label for="modal-section-select" class="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+            Sección
+          </label>
+          <select
+            id="modal-section-select"
+            class="w-full text-sm font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-corporativo-800"
+          ></select>
+        </div>
+
+        <form id="modal-add-machine-form" class="flex-1 flex flex-col sm:flex-row sm:items-end gap-2">
+          <div class="flex-1">
+            <label for="modal-new-machine-input" class="block text-[11px] font-bold text-slate-600 uppercase mb-1">
+              Nueva máquina / línea
+            </label>
+            <input
+              type="text"
+              id="modal-new-machine-input"
+              placeholder="Ej. SM3, LASER 6K, HORNO 8..."
+              class="w-full text-sm bg-white border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:border-corporativo-800"
+            />
+          </div>
+          <button
+            type="submit"
+            class="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-lg bg-corporativo-800 text-white hover:bg-corporativo-900 transition cursor-pointer shrink-0"
+          >
+            <span>+ Añadir máquina</span>
+          </button>
+        </form>
+      </div>
+
+      <div id="modal-machines-list" class="flex-1 overflow-y-auto p-3 sm:px-6 sm:py-4 space-y-2"></div>
+
+      <div class="px-4 sm:px-6 py-3 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <button
+          type="button"
+          id="btn-restore-defaults"
+          class="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 transition cursor-pointer"
+        >
+          <span>Restaurar catálogo original</span>
+        </button>
+
+        <button
+          type="button"
+          id="btn-done-manage-modal"
+          class="inline-flex items-center justify-center px-5 py-2 text-sm font-semibold rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition cursor-pointer"
+        >
+          Listo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de respaldo para copiar resumen -->
+  <div
+    id="copy-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="copy-modal-title"
+    class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4"
+  >
+    <div class="bg-white rounded-2xl max-w-xl w-full p-5 shadow-xl border border-slate-200">
+      <div class="flex items-center justify-between mb-2">
+        <h3 id="copy-modal-title" class="text-base font-bold text-slate-900">
+          Resumen del Turno
+        </h3>
+        <button
+          type="button"
+          id="btn-close-copy-modal"
+          class="text-slate-400 hover:text-slate-700 px-2 py-1 rounded-md cursor-pointer"
+          aria-label="Cerrar ventana"
+        >
+          ✕
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 mb-2">
+        Copia o edita el texto antes de pegarlo en WhatsApp, correo o chat de turno:
+      </p>
+      <textarea
+        id="copy-fallback-textarea"
+        rows="12"
+        class="w-full text-xs font-mono bg-slate-50 border border-slate-300 rounded-lg p-3 text-slate-800 focus:outline-none focus:border-corporativo-800"
+      ></textarea>
+      <div class="mt-4 flex justify-end gap-2">
+        <button
+          type="button"
+          id="btn-copy-from-modal"
+          class="px-4 py-2 text-sm font-semibold rounded-lg bg-corporativo-800 text-white hover:bg-corporativo-900 cursor-pointer"
+        >
+          Copiar texto
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Captura errores globales sin romper la aplicación ni bloquear el formulario
+      window.addEventListener('error', function () {
+        // Evita que fallos de recursos externos detengan la interacción del usuario
+      });
+      window.addEventListener('unhandledrejection', function (event) {
+        if (event && typeof event.preventDefault === 'function') {
+          event.preventDefault();
+        }
+      });
+
+      const clientSessionId = `dev-${Math.random().toString(36).slice(2, 10)}`;
+      const DEFAULT_ROOM_CODE = 'TURNO-GENERAL';
+      const ROOM_STORAGE_KEY = 'bitacora_turno_sala_activa_v2';
+      const CLOUD_CONFIG_KEY = 'bitacora_turno_firebase_config_v2';
+      const FIREBASE_SDK_VERSION = '11.6.1';
+
+      // Estructura exacta de secciones y máquinas iniciales solicitada
+      const SECTIONS_META = [
+        {
+          id: '1',
+          title: '1. CORTE',
+          fourthColLabel: 'OBSERVACIONES / ESTADO',
+          defaultMachines: ['SM1', 'SM2', 'A1', 'A2', 'A3', 'LASER PEQUEÑO', 'LASER 4K']
+        },
+        {
+          id: '2',
+          title: '2. ESTAMPADO',
+          fourthColLabel: 'OBSERVACIONES / ESTADO',
+          defaultMachines: ['ESTAMPADO 1', 'ESTAMPADO 2', 'ESTAMPADO 3', 'ESTAMPADO 4']
+        },
+        {
+          id: '3',
+          title: '3. LAMINACIÓN',
+          fourthColLabel: 'PERÍMETRO (ESTADO / MONTADO)',
+          defaultMachines: ['LAMINADORA 1', 'LAMINADORA 2', 'LAMINADORA 3', 'LAMINADORA 4', 'LAMINADORA 5', 'LAMINADORA 6']
+        },
+        {
+          id: '4',
+          title: '4. PERÍMETRO',
+          fourthColLabel: 'PERÍMETRO (ESTADO / MONTADO)',
+          defaultMachines: ['BLISS 1', 'BLISS 2', 'BLISS 3', 'BLISS 4', 'BLISS 5', 'LASER PERIMETRO']
+        },
+        {
+          id: '5',
+          title: '5. RAYADO Y FORJA',
+          fourthColLabel: 'OBSERVACIONES / ESTADO',
+          defaultMachines: ['RAYADO 1', 'RAYADO 2', 'RAYADO 3', 'FORJA 1', 'FORJA 2', 'FORJA 3 MACHETES']
+        },
+        {
+          id: '6',
+          title: '6. TEMPLE',
+          fourthColLabel: 'OBSERVACIONES / ESTADO',
+          defaultMachines: ['TEMPLE 1', 'TEMPLE 2', 'TEMPLE 3', 'TEMPLE 4', 'TEMPLE 5', 'TEMPLE 6', 'TEMPLE 7', 'SOLERA']
+        },
+        {
+          id: '7',
+          title: '7. REVENIDO',
+          fourthColLabel: 'OBSERVACIONES / ESTADO',
+          defaultMachines: ['REVENIDO 1', 'REVENIDO 2', 'REVENIDO 3', 'REVENIDO 4']
+        }
+      ];
+
+      // Referencias DOM
+      const sectionsContainer = document.getElementById('sections-container');
+      const fechaHoraInput = document.getElementById('fecha-hora-registro');
+      const turnoInput = document.getElementById('turno-input');
+      const entregaInput = document.getElementById('entrega-input');
+      const recibeInput = document.getElementById('recibe-input');
+      const notasInput = document.getElementById('notas-turno');
+      const searchInput = document.getElementById('search-machine');
+      const clearSearchBtn = document.getElementById('btn-clear-search');
+      const roomCodeInput = document.getElementById('room-code-input');
+      const roomPillHeader = document.getElementById('room-pill-header');
+      const syncDotEl = document.getElementById('sync-dot');
+      const syncTextEl = document.getElementById('sync-text');
+      const pendingBadgeEl = document.getElementById('pending-badge');
+      const saveStatusEl = document.getElementById('save-status');
+      const progressBarEl = document.getElementById('progress-bar');
+      const progressLabelEl = document.getElementById('progress-label');
+      const importJsonInput = document.getElementById('import-json-input');
+
+      // Modales
+      const cloudModal = document.getElementById('cloud-config-modal');
+      const cloudEngineSelect = document.getElementById('cloud-engine-select');
+      const cloudRoomInput = document.getElementById('cloud-room-input');
+      const cloudPasteConfig = document.getElementById('cloud-paste-config');
+      const cloudTestResult = document.getElementById('cloud-test-result');
+
+      const manageModal = document.getElementById('manage-machines-modal');
+      const modalSectionSelect = document.getElementById('modal-section-select');
+      const modalAddForm = document.getElementById('modal-add-machine-form');
+      const modalNewMachineInput = document.getElementById('modal-new-machine-input');
+      const modalMachinesList = document.getElementById('modal-machines-list');
+
+      const actionConfirmModal = document.getElementById('action-confirm-modal');
+      const actionConfirmTitle = document.getElementById('action-confirm-title');
+      const actionConfirmDesc = document.getElementById('action-confirm-desc');
+      const btnActionCancel = document.getElementById('btn-action-cancel');
+      const btnActionAccept = document.getElementById('btn-action-accept');
+      let pendingConfirmCallback = null;
+
+      let toastTimeout = null;
+      let uidCounter = 1;
+      let activeRenamingMachineId = null;
+
+      // Estado de sala, BroadcastChannel, Firebase y cola de pendientes
+      let currentRoomCode = normalizeRoomCode(getInitialRoomCode());
+      let cloudSettings = loadCloudSettings();
+      let broadcastChannel = null;
+      let firebaseSdkPromise = null;
+      let liveApp = null;
+      let liveDb = null;
+      let liveFirestore = null;
+      let liveUnsubscribe = null;
+      let isApplyingRemoteSnapshot = false;
+      let pushDebounceTimer = null;
+      let retryIntervalId = null;
+      let pendientes = [];
+      let isOnlineBrowser = typeof navigator.onLine === 'boolean' ? navigator.onLine : true;
+
+      let machineCatalog = {};
+      let turnState = createEmptyTurnState();
+
+      function normalizeRoomCode(raw) {
+        const cleaned = String(raw || '')
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9_-]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+        return cleaned || DEFAULT_ROOM_CODE;
+      }
+
+      function getInitialRoomCode() {
+        try {
+          const urlParams = new URLSearchParams(window.location.search);
+          const fromUrl = urlParams.get('sala') || urlParams.get('room');
+          if (fromUrl) return fromUrl;
+        } catch (e) {
+          // Ignorar
+        }
+        try {
+          const savedRoom = localStorage.getItem(ROOM_STORAGE_KEY);
+          if (savedRoom) return savedRoom;
+        } catch (e) {
+          // Ignorar
+        }
+        return DEFAULT_ROOM_CODE;
+      }
+
+      function getRoomStoragePrefix(roomCode) {
+        return `bitacora_turno_r_${roomCode}`;
+      }
+
+      function updatePendingBadge() {
+        if (!pendientes || pendientes.length === 0) {
+          pendingBadgeEl.classList.add('hidden');
+          pendingBadgeEl.textContent = '0 pendientes';
+          return;
+        }
+        pendingBadgeEl.classList.remove('hidden');
+        pendingBadgeEl.textContent = `${pendientes.length} ${pendientes.length === 1 ? 'pendiente' : 'pendientes'}`;
+      }
+
+      function setSyncIndicator(mode, detailText) {
+        syncDotEl.className = 'w-2 h-2 rounded-full inline-block';
+        if (mode === 'live') {
+          syncDotEl.classList.add('bg-emerald-500');
+          syncTextEl.textContent = detailText || `En vivo · ${currentRoomCode}`;
+        } else if (mode === 'syncing') {
+          syncDotEl.classList.add('bg-sky-500');
+          syncTextEl.textContent = detailText || `Sincronizando · ${currentRoomCode}`;
+        } else if (mode === 'offline') {
+          syncDotEl.classList.add('bg-amber-500');
+          syncTextEl.textContent = detailText || `Sin red · ${currentRoomCode}`;
+        } else {
+          syncDotEl.classList.add('bg-slate-400');
+          syncTextEl.textContent = detailText || `Modo local · ${currentRoomCode}`;
+        }
+        updatePendingBadge();
+      }
+
+      function loadCloudSettings() {
+        try {
+          const raw = localStorage.getItem(CLOUD_CONFIG_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              enabled: Boolean(parsed.enabled && parsed.config && parsed.config.apiKey && parsed.config.projectId),
+              engine: parsed.engine === 'firestore' ? 'firestore' : 'rtdb',
+              config: parsed.config && typeof parsed.config === 'object' ? parsed.config : {}
+            };
+          }
+        } catch (e) {
+          // Ignorar error de localStorage
+        }
+        return { enabled: false, engine: 'rtdb', config: {} };
+      }
+
+      function saveCloudSettings(settings) {
+        cloudSettings = settings;
+        try {
+          localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(settings));
+        } catch (e) {
+          // Ignorar error
+        }
+      }
+
+      function parseFirebaseConfigText(rawText) {
+        const trimmed = String(rawText || '').trim();
+        if (!trimmed) return null;
+
+        try {
+          const obj = JSON.parse(trimmed);
+          if (obj && typeof obj === 'object') return obj;
+        } catch (e) {
+          // Extraer pares de bloque JS
+        }
+
+        const extracted = {};
+        const keys = ['apiKey', 'authDomain', 'databaseURL', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'];
+        keys.forEach((k) => {
+          const regex = new RegExp(`['"]?${k}['"]?\\s*:\\s*['"]([^'"]+)['"]`);
+          const match = trimmed.match(regex);
+          if (match && match[1]) {
+            extracted[k] = match[1].trim();
+          }
+        });
+        return Object.keys(extracted).length > 0 ? extracted : null;
+      }
+
+      function translateFirebaseError(err) {
+        const rawMsg = (err && (err.code || err.message)) ? String(err.code || err.message) : '';
+        const lower = rawMsg.toLowerCase();
+
+        if (lower.includes('permission_denied') || lower.includes('permission-denied') || lower.includes('missing or insufficient permissions')) {
+          return 'Permiso denegado por las reglas de seguridad de Firebase. Revisa las reglas de lectura/escritura en Realtime Database o Firestore.';
+        }
+        if (lower.includes('api-key-not-valid') || lower.includes('invalid-api-key') || lower.includes('api key')) {
+          return 'La API Key de Firebase no es válida. Verifica el campo apiKey de tu configuración.';
+        }
+        if (lower.includes('network') || lower.includes('timeout') || lower.includes('unavailable') || lower.includes('failed to fetch')) {
+          return 'Problema de red o tiempo de espera agotado al contactar Firebase. Verifica tu conexión a internet.';
+        }
+        if (lower.includes('databaseurl')) {
+          return 'Falta o es incorrecta la URL de Realtime Database (databaseURL). También puedes elegir Cloud Firestore.';
+        }
+        return rawMsg ? `Error de conexión con Firebase: ${rawMsg}` : 'No fue posible completar la conexión con Firebase.';
+      }
+
+      /**
+       * Carga scripts externos de forma segura con timeout y sin bloquear nunca la interfaz.
+       */
+      function loadScriptWithTimeout(src, timeoutMs = 6000) {
+        return new Promise((resolve, reject) => {
+          const existing = document.querySelector(`script[src="${src}"]`);
+          if (existing && existing.dataset.loaded === 'true') {
+            resolve(true);
+            return;
+          }
+
+          const script = existing || document.createElement('script');
+          let settled = false;
+
+          const timer = setTimeout(() => {
+            if (!settled) {
+              settled = true;
+              reject(new Error(`Tiempo de espera agotado cargando ${src}`));
+            }
+          }, timeoutMs);
+
+          script.addEventListener('load', () => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              script.dataset.loaded = 'true';
+              resolve(true);
+            }
+          }, { once: true });
+
+          script.addEventListener('error', () => {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              reject(new Error(`Error de red cargando ${src}`));
+            }
+          }, { once: true });
+
+          if (!existing) {
+            script.src = src;
+            script.async = true;
+            document.head.appendChild(script);
+          }
+        });
+      }
+
+      /**
+       * Carga dinámicamente los SDK de Firebase requeridos solo cuando se activa o prueba la nube.
+       */
+      async function ensureFirebaseSdkLoaded(engine) {
+        if (typeof window.firebase !== 'undefined' && window.firebase.app) {
+          const needDb = engine === 'rtdb' && typeof window.firebase.database !== 'function';
+          const needFs = engine === 'firestore' && typeof window.firebase.firestore !== 'function';
+          if (!needDb && !needFs) return true;
+        }
+
+        if (!firebaseSdkPromise) {
+          firebaseSdkPromise = (async () => {
+            const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
+            await loadScriptWithTimeout(`${base}/firebase-app-compat.js`, 6500);
+            await Promise.all([
+              loadScriptWithTimeout(`${base}/firebase-database-compat.js`, 6500).catch(() => false),
+              loadScriptWithTimeout(`${base}/firebase-firestore-compat.js`, 6500).catch(() => false)
+            ]);
+            return typeof window.firebase !== 'undefined';
+          })().catch((err) => {
+            firebaseSdkPromise = null;
+            throw err;
+          });
+        }
+
+        const ok = await firebaseSdkPromise;
+        if (!ok || typeof window.firebase === 'undefined') {
+          throw new Error('No se pudo cargar el SDK de Firebase desde el CDN');
+        }
+        if (engine === 'rtdb' && typeof window.firebase.database !== 'function') {
+          throw new Error('El módulo de Realtime Database no está disponible');
+        }
+        if (engine === 'firestore' && typeof window.firebase.firestore !== 'function') {
+          throw new Error('El módulo de Cloud Firestore no está disponible');
+        }
+        return true;
+      }
+
+      /**
+       * Configura BroadcastChannel para sincronización instantánea entre pestañas del mismo navegador.
+       */
+      function setupBroadcastChannel() {
+        try {
+          if (broadcastChannel && typeof broadcastChannel.close === 'function') {
+            broadcastChannel.close();
+          }
+          broadcastChannel = null;
+
+          if (typeof window.BroadcastChannel === 'function') {
+            broadcastChannel = new window.BroadcastChannel(`bitacora_turno_bc_${currentRoomCode}`);
+            broadcastChannel.onmessage = (event) => {
+              const msg = event && event.data;
+              if (!msg || typeof msg !== 'object') return;
+              if (msg.senderId === clientSessionId) return;
+              if (msg.roomCode && msg.roomCode !== currentRoomCode) return;
+              if (msg.payload) {
+                applyRoomPayload(msg.payload, true, 'Actualizado entre pestañas');
+              }
+            };
+          }
+        } catch (e) {
+          broadcastChannel = null;
+        }
+      }
+
+      function broadcastLocalUpdate(payload) {
+        try {
+          if (broadcastChannel) {
+            broadcastChannel.postMessage({
+              senderId: clientSessionId,
+              roomCode: currentRoomCode,
+              payload
+            });
+          }
+        } catch (e) {
+          // Ignorar si BroadcastChannel no está disponible
+        }
+      }
+
+      function generateMachineId(secId) {
+        uidCounter += 1;
+        return `m-${secId}-${Date.now().toString(36)}-${uidCounter}`;
+      }
+
+      function createDefaultCatalog() {
+        const catalog = {};
+        SECTIONS_META.forEach((sec) => {
+          catalog[sec.id] = sec.defaultMachines.map((name, idx) => ({
+            id: `def-${sec.id}-${idx + 1}`,
+            name
+          }));
+        });
+        return catalog;
+      }
+
+      function createEmptyTurnState() {
+        return {
+          fechaHora: getCurrentLocalDateTimeValue(),
+          turno: '',
+          entrega: '',
+          recibe: '',
+          notas: '',
+          rowsByMachineId: {}
+        };
+      }
+
+      function showToast(message, isError = false) {
+        const toast = document.getElementById('toast-banner');
+        const icon = document.getElementById('toast-icon');
+        const msg = document.getElementById('toast-message');
+        if (!toast || !icon || !msg) return;
+
+        msg.textContent = message;
+        icon.textContent = isError ? '!' : '✓';
+        icon.className = isError ? 'text-rose-400 font-bold' : 'text-emerald-400 font-bold';
+
+        toast.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-2');
+        toast.classList.add('opacity-100', 'translate-y-0');
+
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          toast.classList.remove('opacity-100', 'translate-y-0');
+          toast.classList.add('opacity-0', 'pointer-events-none', 'translate-y-2');
+        }, 2800);
+      }
+
+      function openConfirmDialog({ title, description, acceptLabel = 'Confirmar', onAccept }) {
+        actionConfirmTitle.textContent = title;
+        actionConfirmDesc.textContent = description;
+        btnActionAccept.textContent = acceptLabel;
+        pendingConfirmCallback = typeof onAccept === 'function' ? onAccept : null;
+
+        actionConfirmModal.classList.remove('hidden');
+        actionConfirmModal.classList.add('flex');
+        btnActionAccept.focus();
+      }
+
+      function closeConfirmDialog() {
+        actionConfirmModal.classList.add('hidden');
+        actionConfirmModal.classList.remove('flex');
+        pendingConfirmCallback = null;
+      }
+
+      function getCurrentLocalDateTimeValue() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        return `${year}-${month}-${day}T${hours}:${minutes}`;
+      }
+
+      function formatReadableDateTime(dtLocalStr) {
+        if (!dtLocalStr) return 'No registrada';
+        const parsed = new Date(dtLocalStr);
+        if (Number.isNaN(parsed.getTime())) return dtLocalStr;
+        return parsed.toLocaleString('es-CO', {
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+      }
+
+      function machineHasTurnData(machineId) {
+        const item = turnState.rowsByMachineId[machineId];
+        if (!item) return false;
+        return Boolean(
+          (item.orden && item.orden.trim()) ||
+          (item.montado && item.montado.trim()) ||
+          (item.observacion && item.observacion.trim())
+        );
+      }
+
+      function buildRoomPayload() {
+        return {
+          roomCode: currentRoomCode,
+          updatedAt: Date.now(),
+          updatedIso: new Date().toISOString(),
+          updatedBy: clientSessionId,
+          machineCatalog,
+          turnState
+        };
+      }
+
+      function applyRoomPayload(payload, fromRemote = false, statusLabel = 'Actualizado en vivo') {
+        if (!payload || typeof payload !== 'object') return;
+        const defaultCat = createDefaultCatalog();
+        const freshTurn = createEmptyTurnState();
+
+        if (payload.machineCatalog && typeof payload.machineCatalog === 'object') {
+          const normalizedCat = {};
+          SECTIONS_META.forEach((sec) => {
+            const list = Array.isArray(payload.machineCatalog[sec.id])
+              ? payload.machineCatalog[sec.id]
+              : defaultCat[sec.id];
+            normalizedCat[sec.id] = list
+              .filter((m) => m && typeof m.name === 'string' && m.name.trim())
+              .map((m, idx) => ({
+                id: typeof m.id === 'string' && m.id.trim() ? m.id : `m-${sec.id}-${idx + 1}`,
+                name: m.name.trim()
+              }));
+          });
+          machineCatalog = normalizedCat;
+        }
+
+        if (payload.turnState && typeof payload.turnState === 'object') {
+          const t = payload.turnState;
+          turnState = {
+            fechaHora: typeof t.fechaHora === 'string' && t.fechaHora ? t.fechaHora : freshTurn.fechaHora,
+            turno: typeof t.turno === 'string' ? t.turno : '',
+            entrega: typeof t.entrega === 'string' ? t.entrega : '',
+            recibe: typeof t.recibe === 'string' ? t.recibe : '',
+            notas: typeof t.notas === 'string' ? t.notas : '',
+            rowsByMachineId: t.rowsByMachineId && typeof t.rowsByMachineId === 'object' ? t.rowsByMachineId : {}
+          };
+        }
+
+        isApplyingRemoteSnapshot = true;
+        try {
+          saveLocalRoomData(currentRoomCode);
+          syncHeaderInputs();
+          renderSections();
+          if (!manageModal.classList.contains('hidden')) {
+            renderManageModalList();
+          }
+          if (fromRemote) {
+            saveStatusEl.textContent = statusLabel;
+            saveStatusEl.className = 'text-sky-700 font-semibold';
+          }
+        } finally {
+          isApplyingRemoteSnapshot = false;
+        }
+      }
+
+      /**
+       * Guarda catálogo, turno y cola de pendientes en localStorage de la sala activa.
+       */
+      function saveLocalRoomData(roomCode = currentRoomCode) {
+        const prefix = getRoomStoragePrefix(roomCode);
+        try {
+          localStorage.setItem(`${prefix}_catalog`, JSON.stringify(machineCatalog));
+          localStorage.setItem(`${prefix}_turn`, JSON.stringify(turnState));
+          localStorage.setItem(`${prefix}_pendientes`, JSON.stringify(pendientes));
+          saveStatusEl.textContent = 'Guardado local automático';
+          saveStatusEl.className = 'text-emerald-700 font-medium';
+        } catch (err) {
+          saveStatusEl.textContent = 'Espacio local lleno';
+          saveStatusEl.className = 'text-amber-700 font-medium';
+        }
+        updatePendingBadge();
+      }
+
+      /**
+       * Guarda localmente, difunde por BroadcastChannel y encola para Firebase si está activo.
+       */
+      function saveAllToStorage(immediateCloud = false) {
+        saveLocalRoomData(currentRoomCode);
+        if (isApplyingRemoteSnapshot) return;
+
+        const snapshot = buildRoomPayload();
+        broadcastLocalUpdate(snapshot);
+
+        if (!cloudSettings.enabled) {
+          setSyncIndicator('local', `Modo local · ${currentRoomCode}`);
+          return;
+        }
+
+        const queueItem = {
+          id: `p-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          queuedAt: Date.now(),
+          payload: snapshot
+        };
+        pendientes = [queueItem];
+        saveLocalRoomData(currentRoomCode);
+
+        if (!isOnlineBrowser) {
+          setSyncIndicator('offline', `Sin señal · ${currentRoomCode}`);
+          return;
+        }
+
+        clearTimeout(pushDebounceTimer);
+        if (immediateCloud) {
+          flushPendingCloudSync();
+        } else {
+          setSyncIndicator('syncing', `Sincronizando · ${currentRoomCode}`);
+          pushDebounceTimer = setTimeout(() => {
+            flushPendingCloudSync();
+          }, 150);
+        }
+      }
+
+      async function writePayloadToFirebase(payload) {
+        if (!cloudSettings.enabled) return false;
+        await ensureFirebaseSdkLoaded(cloudSettings.engine);
+
+        const cfg = cloudSettings.config || {};
+        if (!cfg.apiKey || !cfg.projectId) {
+          throw new Error('Falta apiKey o projectId');
+        }
+
+        const appName = `bitacora-live-${currentRoomCode}`;
+        const existingApp = window.firebase.apps.find((a) => a.name === appName);
+        liveApp = existingApp || window.firebase.initializeApp(cfg, appName);
+
+        if (cloudSettings.engine === 'firestore') {
+          liveFirestore = liveApp.firestore();
+          liveDb = null;
+          await liveFirestore.collection('bitacoras_turno').doc(currentRoomCode).set(payload, { merge: false });
+          return true;
+        } else {
+          if (!cfg.databaseURL) {
+            throw new Error('Falta databaseURL para Realtime Database');
+          }
+          liveDb = liveApp.database();
+          liveFirestore = null;
+          await liveDb.ref(`bitacoras_turno/${currentRoomCode}`).set(payload);
+          return true;
+        }
+      }
+
+      async function flushPendingCloudSync() {
+        if (!cloudSettings.enabled || !isOnlineBrowser || pendientes.length === 0) return;
+
+        try {
+          setSyncIndicator('syncing', `Enviando cambios · ${currentRoomCode}`);
+          const latest = pendientes[pendientes.length - 1];
+          const ok = await writePayloadToFirebase(latest.payload);
+          if (ok) {
+            pendientes = [];
+            saveLocalRoomData(currentRoomCode);
+            setSyncIndicator('live', `En vivo · ${currentRoomCode}`);
+            saveStatusEl.textContent = 'Sincronizado con la nube';
+            saveStatusEl.className = 'text-emerald-700 font-semibold';
+          }
+        } catch (err) {
+          setSyncIndicator('offline', `Pendiente por reintentar · ${currentRoomCode}`);
+        }
+      }
+
+      function detachLiveListener() {
+        if (typeof liveUnsubscribe === 'function') {
+          try {
+            liveUnsubscribe();
+          } catch (e) {
+            // Ignorar error al limpiar listener
+          }
+          liveUnsubscribe = null;
+        }
+      }
+
+      async function connectRealtimeRoom() {
+        detachLiveListener();
+
+        if (!cloudSettings.enabled) {
+          setSyncIndicator('local', `Modo local · ${currentRoomCode}`);
+          return;
+        }
+
+        try {
+          setSyncIndicator('syncing', `Conectando · ${currentRoomCode}`);
+          await ensureFirebaseSdkLoaded(cloudSettings.engine);
+
+          const cfg = cloudSettings.config || {};
+          const appName = `bitacora-live-${currentRoomCode}`;
+          const existingApp = window.firebase.apps.find((a) => a.name === appName);
+          liveApp = existingApp || window.firebase.initializeApp(cfg, appName);
+
+          if (cloudSettings.engine === 'firestore') {
+            liveFirestore = liveApp.firestore();
+            liveDb = null;
+            const docRef = liveFirestore.collection('bitacoras_turno').doc(currentRoomCode);
+
+            liveUnsubscribe = docRef.onSnapshot(
+              (docSnap) => {
+                if (docSnap.exists) {
+                  const remoteData = docSnap.data();
+                  if (remoteData && remoteData.updatedBy !== clientSessionId && pendientes.length === 0) {
+                    applyRoomPayload(remoteData, true, 'Actualizado desde nube');
+                  }
+                  setSyncIndicator('live', `En vivo · ${currentRoomCode}`);
+                } else {
+                  setSyncIndicator('live', `En vivo · ${currentRoomCode}`);
+                }
+              },
+              () => {
+                setSyncIndicator('offline', `Error de reglas/red · ${currentRoomCode}`);
+              }
+            );
+          } else {
+            if (!cfg.databaseURL) {
+              throw new Error('Falta databaseURL para Realtime Database');
+            }
+            liveDb = liveApp.database();
+            liveFirestore = null;
+            const roomRef = liveDb.ref(`bitacoras_turno/${currentRoomCode}`);
+
+            const onValue = (snap) => {
+              const remoteData = snap.val();
+              if (remoteData && typeof remoteData === 'object') {
+                if (remoteData.updatedBy !== clientSessionId && pendientes.length === 0) {
+                  applyRoomPayload(remoteData, true, 'Actualizado desde nube');
+                }
+              }
+              setSyncIndicator('live', `En vivo · ${currentRoomCode}`);
+            };
+
+            const onErr = () => {
+              setSyncIndicator('offline', `Error de reglas/red · ${currentRoomCode}`);
+            };
+
+            roomRef.on('value', onValue, onErr);
+            liveUnsubscribe = () => roomRef.off('value', onValue);
+          }
+
+          if (pendientes.length > 0 && isOnlineBrowser) {
+            await flushPendingCloudSync();
+          }
+        } catch (err) {
+          setSyncIndicator('offline', `Modo local · ${currentRoomCode}`);
+        }
+      }
+
+      function switchRoom(nextRoomRaw) {
+        const normalized = normalizeRoomCode(nextRoomRaw);
+        currentRoomCode = normalized;
+        roomCodeInput.value = currentRoomCode;
+        cloudRoomInput.value = currentRoomCode;
+        if (roomPillHeader) {
+          roomPillHeader.textContent = `Sala: ${currentRoomCode}`;
+        }
+
+        try {
+          localStorage.setItem(ROOM_STORAGE_KEY, currentRoomCode);
+        } catch (e) {
+          // Ignorar
+        }
+
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set('sala', currentRoomCode);
+          window.history.replaceState({}, '', url.toString());
+        } catch (e) {
+          // Ignorar si el entorno restringe replaceState
+        }
+
+        setupBroadcastChannel();
+        loadAllFromStorage(currentRoomCode);
+        syncHeaderInputs();
+        renderSections();
+        if (cloudSettings.enabled) {
+          connectRealtimeRoom();
+        } else {
+          setSyncIndicator('local', `Modo local · ${currentRoomCode}`);
+        }
+        showToast(`Sala cambiada a ${currentRoomCode}`);
+      }
+
+      function loadAllFromStorage(roomCode = currentRoomCode) {
+        const defaultCat = createDefaultCatalog();
+        const freshTurn = createEmptyTurnState();
+        const prefix = getRoomStoragePrefix(roomCode);
+
+        try {
+          const rawPendientes = localStorage.getItem(`${prefix}_pendientes`);
+          if (rawPendientes) {
+            const parsedP = JSON.parse(rawPendientes);
+            pendientes = Array.isArray(parsedP) ? parsedP : [];
+          } else {
+            pendientes = [];
+          }
+
+          const rawCatalog = localStorage.getItem(`${prefix}_catalog`);
+          const rawTurn = localStorage.getItem(`${prefix}_turn`);
+
+          if (rawCatalog) {
+            const parsedCat = JSON.parse(rawCatalog);
+            const normalizedCat = {};
+            SECTIONS_META.forEach((sec) => {
+              const list = Array.isArray(parsedCat[sec.id]) ? parsedCat[sec.id] : defaultCat[sec.id];
+              normalizedCat[sec.id] = list
+                .filter((m) => m && typeof m.name === 'string' && m.name.trim())
+                .map((m, idx) => ({
+                  id: typeof m.id === 'string' && m.id.trim() ? m.id : `m-${sec.id}-${idx + 1}`,
+                  name: m.name.trim()
+                }));
+            });
+            machineCatalog = normalizedCat;
+          } else {
+            machineCatalog = defaultCat;
+          }
+
+          if (rawTurn) {
+            const parsedTurn = JSON.parse(rawTurn);
+            turnState = {
+              fechaHora: typeof parsedTurn.fechaHora === 'string' && parsedTurn.fechaHora
+                ? parsedTurn.fechaHora
+                : freshTurn.fechaHora,
+              turno: typeof parsedTurn.turno === 'string' ? parsedTurn.turno : '',
+              entrega: typeof parsedTurn.entrega === 'string' ? parsedTurn.entrega : '',
+              recibe: typeof parsedTurn.recibe === 'string' ? parsedTurn.recibe : '',
+              notas: typeof parsedTurn.notas === 'string' ? parsedTurn.notas : '',
+              rowsByMachineId: parsedTurn.rowsByMachineId && typeof parsedTurn.rowsByMachineId === 'object'
+                ? parsedTurn.rowsByMachineId
+                : {}
+            };
+          } else {
+            turnState = freshTurn;
+          }
+          updatePendingBadge();
+          return;
+        } catch (err) {
+          // Si falla la lectura de storage, usa plantilla limpia
+        }
+
+        machineCatalog = defaultCat;
+        turnState = freshTurn;
+        pendientes = [];
+        updatePendingBadge();
+      }
+
+      function syncHeaderInputs() {
+        fechaHoraInput.value = turnState.fechaHora || getCurrentLocalDateTimeValue();
+        turnoInput.value = turnState.turno || '';
+        entregaInput.value = turnState.entrega || '';
+        recibeInput.value = turnState.recibe || '';
+        notasInput.value = turnState.notas || '';
+      }
+
+      function addMachineToSection(secId, rawName, options = {}) {
+        const sec = SECTIONS_META.find((s) => s.id === secId);
+        if (!sec) return null;
+
+        const cleanName = String(rawName || '').trim();
+        if (!cleanName) {
+          showToast('Escribe un nombre válido para la máquina', true);
+          return null;
+        }
+
+        const newMachine = {
+          id: generateMachineId(secId),
+          name: cleanName
+        };
+
+        if (!Array.isArray(machineCatalog[secId])) {
+          machineCatalog[secId] = [];
+        }
+        machineCatalog[secId].push(newMachine);
+        turnState.rowsByMachineId[newMachine.id] = { orden: '', montado: '', observacion: '' };
+
+        saveAllToStorage();
+        renderSections();
+
+        if (!options.silentToast) {
+          showToast(`"${cleanName}" añadida a ${sec.title}`);
+        }
+
+        if (options.focusOrden) {
+          requestAnimationFrame(() => {
+            const ordenInput = document.querySelector(`[data-orden-input="${newMachine.id}"]`);
+            if (ordenInput) {
+              ordenInput.focus();
+              ordenInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          });
+        }
+
+        if (!manageModal.classList.contains('hidden')) {
+          renderManageModalList();
+        }
+        return newMachine;
+      }
+
+      function renameMachine(secId, machineId, newName) {
+        const list = machineCatalog[secId] || [];
+        const machineObj = list.find((m) => m.id === machineId);
+        if (!machineObj) return false;
+
+        const trimmed = String(newName || '').trim();
+        if (!trimmed) {
+          showToast('El nombre de la máquina no puede quedar vacío', true);
+          return false;
+        }
+
+        if (machineObj.name === trimmed) {
+          activeRenamingMachineId = null;
+          renderSections();
+          return true;
+        }
+
+        machineObj.name = trimmed;
+        activeRenamingMachineId = null;
+        saveAllToStorage();
+        renderSections();
+        showToast(`Máquina renombrada a "${trimmed}"`);
+
+        if (!manageModal.classList.contains('hidden')) {
+          renderManageModalList();
+        }
+        return true;
+      }
+
+      function requestRemoveMachine(secId, machineId) {
+        const sec = SECTIONS_META.find((s) => s.id === secId);
+        const list = machineCatalog[secId] || [];
+        const machineObj = list.find((m) => m.id === machineId);
+        if (!sec || !machineObj) return;
+
+        const executeRemove = () => {
+          machineCatalog[secId] = (machineCatalog[secId] || []).filter((m) => m.id !== machineId);
+          delete turnState.rowsByMachineId[machineId];
+          if (activeRenamingMachineId === machineId) {
+            activeRenamingMachineId = null;
+          }
+          saveAllToStorage();
+          renderSections();
+          showToast(`"${machineObj.name}" quitada de ${sec.title}`);
+
+          if (!manageModal.classList.contains('hidden')) {
+            renderManageModalList();
+          }
+        };
+
+        if (machineHasTurnData(machineId)) {
+          openConfirmDialog({
+            title: `Quitar "${machineObj.name}"`,
+            description: `"${machineObj.name}" en ${sec.title} ya tiene datos diligenciados. ¿Deseas quitarla de todos modos?`,
+            acceptLabel: 'Quitar máquina',
+            onAccept: executeRemove
+          });
+        } else {
+          executeRemove();
+        }
+      }
+
+      function moveMachineInSection(secId, machineId, delta) {
+        const list = machineCatalog[secId] || [];
+        const idx = list.findIndex((m) => m.id === machineId);
+        if (idx === -1) return;
+
+        const targetIdx = idx + delta;
+        if (targetIdx < 0 || targetIdx >= list.length) return;
+
+        const updated = [...list];
+        const [moved] = updated.splice(idx, 1);
+        updated.splice(targetIdx, 0, moved);
+        machineCatalog[secId] = updated;
+
+        saveAllToStorage();
+        renderSections();
+
+        if (!manageModal.classList.contains('hidden')) {
+          renderManageModalList();
+        }
+      }
+
+      function renderSections() {
+        sectionsContainer.innerHTML = '';
+
+        SECTIONS_META.forEach((sec) => {
+          const machines = machineCatalog[sec.id] || [];
+
+          const sectionEl = document.createElement('section');
+          sectionEl.id = `sec-${sec.id}`;
+          sectionEl.className = 'print-section rounded-lg border border-corporativo-800/30 overflow-hidden bg-white';
+
+          const secHeader = document.createElement('div');
+          secHeader.className = 'bg-corporativo-800 text-white px-3.5 py-2 text-xs sm:text-sm font-bold uppercase tracking-wide print-banner flex items-center justify-between gap-2';
+
+          const titleSpan = document.createElement('span');
+          titleSpan.textContent = sec.title;
+
+          const rightHeaderGroup = document.createElement('div');
+          rightHeaderGroup.className = 'flex items-center gap-2';
+
+          const countSpan = document.createElement('span');
+          countSpan.className = 'no-print text-[11px] font-normal text-corporativo-100';
+          countSpan.textContent = `${machines.length} ${machines.length === 1 ? 'línea' : 'líneas'}`;
+
+          const addBtn = document.createElement('button');
+          addBtn.type = 'button';
+          addBtn.className = 'no-print inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-white/15 hover:bg-white/25 text-white border border-white/25 transition cursor-pointer';
+          addBtn.textContent = '+ Añadir máquina';
+          addBtn.addEventListener('click', () => {
+            openInlineAddRow(sec.id, sectionEl);
+          });
+
+          rightHeaderGroup.appendChild(countSpan);
+          rightHeaderGroup.appendChild(addBtn);
+          secHeader.appendChild(titleSpan);
+          secHeader.appendChild(rightHeaderGroup);
+          sectionEl.appendChild(secHeader);
+
+          const tableWrapper = document.createElement('div');
+          tableWrapper.className = 'overflow-x-auto';
+
+          const table = document.createElement('table');
+          table.className = 'format-table w-full border-collapse text-left';
+
+          const thead = document.createElement('thead');
+          thead.innerHTML = `
+            <tr class="bg-corporativo-700 text-white text-[11px] sm:text-xs font-semibold uppercase tracking-wider">
+              <th class="print-col-head border-b border-r border-corporativo-900/30 px-3 py-2 w-[25%] min-w-[175px]">MÁQUINA / LÍNEA</th>
+              <th class="print-col-head border-b border-r border-corporativo-900/30 px-3 py-2 w-[14%] min-w-[100px]">ORDEN</th>
+              <th class="print-col-head border-b border-r border-corporativo-900/30 px-3 py-2 w-[27%] min-w-[160px]">LO QUE ESTÁ MONTADO</th>
+              <th class="print-col-head border-b border-corporativo-900/30 px-3 py-2 w-[34%] min-w-[175px]">${sec.fourthColLabel}</th>
+            </tr>
+          `;
+          table.appendChild(thead);
+
+          const tbody = document.createElement('tbody');
+
+          if (machines.length === 0) {
+            const emptyTr = document.createElement('tr');
+            const emptyTd = document.createElement('td');
+            emptyTd.colSpan = 4;
+            emptyTd.className = 'px-4 py-4 text-center text-xs sm:text-sm text-slate-500 bg-slate-50/60';
+            emptyTd.innerHTML = `No hay máquinas en esta sección. Use <strong>+ Añadir máquina</strong> o abra <strong>Gestionar máquinas</strong>.`;
+            emptyTr.appendChild(emptyTd);
+            tbody.appendChild(emptyTr);
+          } else {
+            machines.forEach((machine, idx) => {
+              const rowData = turnState.rowsByMachineId[machine.id] || { orden: '', montado: '', observacion: '' };
+
+              const tr = document.createElement('tr');
+              tr.dataset.machineId = machine.id;
+              tr.dataset.searchText = `${sec.title} ${machine.name} ${rowData.orden} ${rowData.montado} ${rowData.observacion}`.toLowerCase();
+              tr.className = `${idx % 2 === 1 ? 'bg-slate-50/50' : 'bg-white'} hover:bg-corporativo-50/50 transition-colors`;
+
+              const tdMachine = document.createElement('td');
+              tdMachine.dataset.mobileLabel = 'MÁQUINA / LÍNEA';
+              tdMachine.className = 'border-b border-r border-slate-200 px-2.5 py-1.5 text-xs sm:text-sm font-semibold text-slate-800 align-middle';
+
+              if (activeRenamingMachineId === machine.id) {
+                const renameInput = document.createElement('input');
+                renameInput.type = 'text';
+                renameInput.className = 'machine-rename-input';
+                renameInput.value = machine.name;
+                renameInput.setAttribute('aria-label', `Renombrar ${machine.name}`);
+
+                let committed = false;
+                const commitRename = () => {
+                  if (committed) return;
+                  committed = true;
+                  const val = renameInput.value.trim();
+                  if (!val) {
+                    activeRenamingMachineId = null;
+                    renderSections();
+                    showToast('Nombre vacío: se mantuvo el anterior', true);
+                    return;
+                  }
+                  renameMachine(sec.id, machine.id, val);
+                };
+
+                renameInput.addEventListener('keydown', (e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    commitRename();
+                  } else if (e.key === 'Escape') {
+                    committed = true;
+                    activeRenamingMachineId = null;
+                    renderSections();
+                  }
+                });
+
+                renameInput.addEventListener('blur', commitRename);
+                tdMachine.appendChild(renameInput);
+
+                requestAnimationFrame(() => {
+                  renameInput.focus();
+                  renameInput.select();
+                });
+              } else {
+                const cellFlex = document.createElement('div');
+                cellFlex.className = 'flex items-center justify-between gap-1.5';
+
+                const nameBtn = document.createElement('button');
+                nameBtn.type = 'button';
+                nameBtn.className = 'text-left font-semibold text-slate-800 hover:text-corporativo-800 flex-1 min-w-0 truncate py-0.5 rounded transition cursor-pointer';
+                nameBtn.textContent = machine.name;
+                nameBtn.title = 'Clic para renombrar (Enter guarda, Esc cancela)';
+                nameBtn.addEventListener('click', () => {
+                  activeRenamingMachineId = machine.id;
+                  renderSections();
+                });
+
+                const actionsGroup = document.createElement('div');
+                actionsGroup.className = 'no-print flex items-center gap-0.5 shrink-0';
+
+                const editBtn = document.createElement('button');
+                editBtn.type = 'button';
+                editBtn.className = 'px-1.5 py-0.5 text-[11px] font-medium rounded text-slate-500 hover:text-corporativo-800 hover:bg-corporativo-100 transition cursor-pointer';
+                editBtn.title = `Renombrar ${machine.name}`;
+                editBtn.textContent = 'Editar';
+                editBtn.addEventListener('click', (e) => {
+                  e.stopPropagation();
+                  activeRenamingMachineId = machine.id;
+                  renderSections();
+                });
+
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'px-1.5 py-0.5 text-[11px] font-medium rounded text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition cursor-pointer';
+                removeBtn.title = `Quitar ${machine.name}`;
+                removeBtn.textContent = 'Quitar';
+                removeBtn.addEventListener('click', (e) => {
+                  e.stopPropagation();
+                  requestRemoveMachine(sec.id, machine.id);
+                });
+
+                actionsGroup.appendChild(editBtn);
+                actionsGroup.appendChild(removeBtn);
+
+                cellFlex.appendChild(nameBtn);
+                cellFlex.appendChild(actionsGroup);
+                tdMachine.appendChild(cellFlex);
+              }
+
+              const tdOrden = document.createElement('td');
+              tdOrden.dataset.mobileLabel = 'ORDEN';
+              tdOrden.className = 'border-b border-r border-slate-200 p-1 align-middle';
+              const inputOrden = document.createElement('input');
+              inputOrden.type = 'text';
+              inputOrden.className = 'cell-input';
+              inputOrden.dataset.ordenInput = machine.id;
+              inputOrden.placeholder = 'N° orden';
+              inputOrden.value = rowData.orden;
+              inputOrden.setAttribute('aria-label', `${machine.name} - Orden`);
+              inputOrden.addEventListener('input', (e) => updateRowField(sec.id, machine.id, machine.name, 'orden', e.target.value, tr));
+              tdOrden.appendChild(inputOrden);
+
+              const tdMontado = document.createElement('td');
+              tdMontado.dataset.mobileLabel = 'LO QUE ESTÁ MONTADO';
+              tdMontado.className = 'border-b border-r border-slate-200 p-1 align-middle';
+              const inputMontado = document.createElement('input');
+              inputMontado.type = 'text';
+              inputMontado.className = 'cell-input';
+              inputMontado.placeholder = 'Referencia / material montado';
+              inputMontado.value = rowData.montado;
+              inputMontado.setAttribute('aria-label', `${machine.name} - Lo que está montado`);
+              inputMontado.addEventListener('input', (e) => updateRowField(sec.id, machine.id, machine.name, 'montado', e.target.value, tr));
+              tdMontado.appendChild(inputMontado);
+
+              const tdObs = document.createElement('td');
+              tdObs.dataset.mobileLabel = sec.fourthColLabel;
+              tdObs.className = 'border-b border-slate-200 p-1 align-middle';
+              const inputObs = document.createElement('input');
+              inputObs.type = 'text';
+              inputObs.className = 'cell-input';
+              inputObs.placeholder = sec.fourthColLabel.includes('PERÍMETRO')
+                ? 'Estado / perímetro montado'
+                : 'Estado / observaciones';
+              inputObs.value = rowData.observacion;
+              inputObs.setAttribute('aria-label', `${machine.name} - ${sec.fourthColLabel}`);
+              inputObs.addEventListener('input', (e) => updateRowField(sec.id, machine.id, machine.name, 'observacion', e.target.value, tr));
+              tdObs.appendChild(inputObs);
+
+              tr.appendChild(tdMachine);
+              tr.appendChild(tdOrden);
+              tr.appendChild(tdMontado);
+              tr.appendChild(tdObs);
+              tbody.appendChild(tr);
+            });
+          }
+
+          table.appendChild(tbody);
+          tableWrapper.appendChild(table);
+          sectionEl.appendChild(tableWrapper);
+          sectionsContainer.appendChild(sectionEl);
+        });
+
+        applySearchFilter(searchInput.value);
+        updateProgress();
+      }
+
+      function openInlineAddRow(secId, sectionEl) {
+        const tbody = sectionEl.querySelector('tbody');
+        if (!tbody) return;
+
+        const existingInline = tbody.querySelector('tr[data-inline-add-row="true"]');
+        if (existingInline) {
+          const existingInput = existingInline.querySelector('input');
+          if (existingInput) {
+            existingInput.focus();
+            return;
+          }
+        }
+
+        const inlineTr = document.createElement('tr');
+        inlineTr.dataset.inlineAddRow = 'true';
+        inlineTr.className = 'no-print bg-corporativo-50';
+
+        const tdName = document.createElement('td');
+        tdName.className = 'border-b border-r border-slate-200 p-1.5 align-middle';
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.className = 'machine-rename-input';
+        nameInput.placeholder = 'Nombre nueva máquina...';
+        nameInput.setAttribute('aria-label', 'Nombre de nueva máquina');
+
+        const tdActions = document.createElement('td');
+        tdActions.colSpan = 3;
+        tdActions.className = 'border-b border-slate-200 px-2.5 py-1.5 align-middle';
+
+        const controlsWrap = document.createElement('div');
+        controlsWrap.className = 'flex flex-wrap items-center justify-between gap-2 text-xs';
+
+        const hintSpan = document.createElement('span');
+        hintSpan.className = 'text-slate-500';
+        hintSpan.textContent = 'Presiona Enter para agregar y pasar a ORDEN, o Esc para cancelar.';
+
+        const btnsWrap = document.createElement('div');
+        btnsWrap.className = 'flex items-center gap-1.5';
+
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.className = 'px-2.5 py-1 rounded-md bg-corporativo-800 text-white font-semibold hover:bg-corporativo-900 cursor-pointer';
+        saveBtn.textContent = 'Agregar';
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'px-2.5 py-1 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer';
+        cancelBtn.textContent = 'Cancelar';
+
+        const submitInline = () => {
+          const val = nameInput.value.trim();
+          if (!val) {
+            showToast('Ingrese el nombre de la máquina', true);
+            nameInput.focus();
+            return;
+          }
+          addMachineToSection(secId, val, { focusOrden: true });
+        };
+
+        saveBtn.addEventListener('click', submitInline);
+        cancelBtn.addEventListener('click', () => inlineTr.remove());
+
+        nameInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            submitInline();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            inlineTr.remove();
+          }
+        });
+
+        btnsWrap.appendChild(saveBtn);
+        btnsWrap.appendChild(cancelBtn);
+        controlsWrap.appendChild(hintSpan);
+        controlsWrap.appendChild(btnsWrap);
+        tdActions.appendChild(controlsWrap);
+        tdName.appendChild(nameInput);
+
+        inlineTr.appendChild(tdName);
+        inlineTr.appendChild(tdActions);
+        tbody.appendChild(inlineTr);
+
+        nameInput.focus();
+        inlineTr.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      function updateRowField(secId, machineId, machineName, field, value, trElement) {
+        if (!turnState.rowsByMachineId[machineId]) {
+          turnState.rowsByMachineId[machineId] = { orden: '', montado: '', observacion: '' };
+        }
+        turnState.rowsByMachineId[machineId][field] = value;
+
+        const sec = SECTIONS_META.find((s) => s.id === secId);
+        const r = turnState.rowsByMachineId[machineId];
+        if (trElement && sec) {
+          trElement.dataset.searchText = `${sec.title} ${machineName} ${r.orden} ${r.montado} ${r.observacion}`.toLowerCase();
+        }
+
+        saveAllToStorage();
+        updateProgress();
+      }
+
+      function updateProgress() {
+        const activeMachines = [];
+        SECTIONS_META.forEach((sec) => {
+          (machineCatalog[sec.id] || []).forEach((m) => activeMachines.push(m));
+        });
+
+        const total = activeMachines.length || 1;
+        let filledCount = 0;
+
+        activeMachines.forEach((m) => {
+          if (machineHasTurnData(m.id)) {
+            filledCount += 1;
+          }
+        });
+
+        const pct = Math.round((filledCount / total) * 100);
+        progressBarEl.style.width = `${pct}%`;
+        progressLabelEl.textContent = `${pct}% diligenciado (${filledCount}/${activeMachines.length})`;
+      }
+
+      function applySearchFilter(query) {
+        const term = String(query || '').trim().toLowerCase();
+        clearSearchBtn.classList.toggle('hidden', !term);
+
+        SECTIONS_META.forEach((sec) => {
+          const secEl = document.getElementById(`sec-${sec.id}`);
+          if (!secEl) return;
+
+          const rows = secEl.querySelectorAll('tbody tr[data-machine-id]');
+          let visibleInSection = 0;
+
+          rows.forEach((tr) => {
+            const haystack = tr.dataset.searchText || '';
+            const matches = !term || haystack.includes(term);
+            tr.classList.toggle('hidden', !matches);
+            if (matches) visibleInSection += 1;
+          });
+
+          secEl.classList.toggle('hidden', Boolean(term) && visibleInSection === 0);
+        });
+      }
+
+      function buildPlainTextSummary() {
+        const lines = [];
+        lines.push('BITÁCORA ENTREGA DE TURNO / ESTATUS DE LÍNEAS');
+        lines.push(`Sala: ${currentRoomCode}`);
+        lines.push(`Fecha / Hora: ${formatReadableDateTime(turnState.fechaHora)}`);
+        if (turnState.turno) lines.push(`Turno: ${turnState.turno}`);
+        if (turnState.entrega || turnState.recibe) {
+          lines.push(`Entrega: ${turnState.entrega || '-'} | Recibe: ${turnState.recibe || '-'}`);
+        }
+        lines.push('----------------------------------------');
+
+        SECTIONS_META.forEach((sec) => {
+          const secEntries = [];
+          const machines = machineCatalog[sec.id] || [];
+          machines.forEach((machine) => {
+            const r = turnState.rowsByMachineId[machine.id] || { orden: '', montado: '', observacion: '' };
+            const orden = (r.orden || '').trim();
+            const montado = (r.montado || '').trim();
+            const obs = (r.observacion || '').trim();
+
+            if (orden || montado || obs) {
+              const parts = [];
+              if (orden) parts.push(`Orden: ${orden}`);
+              if (montado) parts.push(`Montado: ${montado}`);
+              if (obs) parts.push(`${sec.fourthColLabel.includes('PERÍMETRO') ? 'Perímetro/Estado' : 'Obs/Estado'}: ${obs}`);
+              secEntries.push(`• ${machine.name} -> ${parts.join(' | ')}`);
+            }
+          });
+
+          if (secEntries.length > 0) {
+            lines.push('');
+            lines.push(`*${sec.title}*`);
+            lines.push(...secEntries);
+          }
+        });
+
+        const notesTrimmed = (turnState.notas || '').trim();
+        if (notesTrimmed) {
+          lines.push('');
+          lines.push('*8. NOTAS Y NOVEDADES DEL TURNO*');
+          lines.push(notesTrimmed);
+        }
+
+        if (lines.length <= 5) {
+          lines.push('');
+          lines.push('(Sin registros diligenciados aún)');
+        }
+
+        return lines.join('\n');
+      }
+
+      async function copySummaryToClipboard() {
+        const text = buildPlainTextSummary();
+
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(text);
+            showToast('Resumen copiado al portapapeles');
+            return;
+          }
+        } catch (err) {
+          // Respaldo con modal
+        }
+
+        const copyModal = document.getElementById('copy-modal');
+        const textarea = document.getElementById('copy-fallback-textarea');
+        textarea.value = text;
+        copyModal.classList.remove('hidden');
+        copyModal.classList.add('flex');
+        textarea.focus();
+        textarea.select();
+
+        try {
+          if (document.execCommand('copy')) {
+            showToast('Resumen copiado al portapapeles');
+          }
+        } catch (e) {
+          showToast('Selecciona y copia el texto de la ventana', false);
+        }
+      }
+
+      function exportBackupJson() {
+        try {
+          const payload = {
+            formato: 'BITÁCORA ENTREGA DE TURNO / ESTATUS DE LÍNEAS',
+            sala: currentRoomCode,
+            exportadoEn: new Date().toISOString(),
+            catalogoMaquinas: machineCatalog,
+            datosTurno: turnState
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          const stamp = (turnState.fechaHora || getCurrentLocalDateTimeValue()).replace(/[:T]/g, '-');
+          link.href = url;
+          link.download = `bitacora-${currentRoomCode.toLowerCase()}-${stamp}.json`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+          showToast('JSON exportado');
+        } catch (err) {
+          showToast('No fue posible exportar el JSON', true);
+        }
+      }
+
+      function handleImportJsonFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || ''));
+            const importedCatalog = parsed.catalogoMaquinas || parsed.machineCatalog;
+            const importedTurn = parsed.datosTurno || parsed.turnState;
+
+            if (!importedCatalog && !importedTurn) {
+              showToast('El archivo JSON no contiene datos válidos de bitácora', true);
+              return;
+            }
+
+            applyRoomPayload({
+              machineCatalog: importedCatalog || machineCatalog,
+              turnState: importedTurn || turnState
+            }, false);
+            saveAllToStorage(true);
+            showToast('Respaldo JSON importado correctamente');
+          } catch (err) {
+            showToast('Archivo JSON inválido o dañado', true);
+          }
+        };
+        reader.onerror = () => {
+          showToast('No se pudo leer el archivo seleccionado', true);
+        };
+        reader.readAsText(file);
+      }
+
+      function clearTurnFieldsKeepMachines() {
+        const fresh = createEmptyTurnState();
+        const preservedRows = {};
+        SECTIONS_META.forEach((sec) => {
+          (machineCatalog[sec.id] || []).forEach((m) => {
+            preservedRows[m.id] = { orden: '', montado: '', observacion: '' };
+          });
+        });
+
+        turnState = {
+          ...fresh,
+          rowsByMachineId: preservedRows
+        };
+
+        activeRenamingMachineId = null;
+        saveAllToStorage(true);
+        syncHeaderInputs();
+        renderSections();
+        showToast('Turno limpiado; plantilla de máquinas conservada');
+      }
+
+      function restoreDefaultCatalog() {
+        openConfirmDialog({
+          title: '¿Restaurar catálogo original?',
+          description: 'Se volverá al listado inicial de máquinas en todas las secciones. Los datos de turno de las máquinas que coincidan por nombre se conservarán.',
+          acceptLabel: 'Restaurar original',
+          onAccept: () => {
+            const defaultCat = createDefaultCatalog();
+            const nextRows = {};
+
+            SECTIONS_META.forEach((sec) => {
+              (defaultCat[sec.id] || []).forEach((defMachine) => {
+                const existingMatch = (machineCatalog[sec.id] || []).find(
+                  (curr) => curr.name.toLowerCase() === defMachine.name.toLowerCase()
+                );
+                if (existingMatch && turnState.rowsByMachineId[existingMatch.id]) {
+                  nextRows[defMachine.id] = { ...turnState.rowsByMachineId[existingMatch.id] };
+                } else {
+                  nextRows[defMachine.id] = { orden: '', montado: '', observacion: '' };
+                }
+              });
+            });
+
+            machineCatalog = defaultCat;
+            turnState.rowsByMachineId = nextRows;
+            activeRenamingMachineId = null;
+            saveAllToStorage(true);
+            renderSections();
+            renderManageModalList();
+            showToast('Catálogo original restaurado');
+          }
+        });
+      }
+
+      function populateManageSectionSelect(selectedSecId) {
+        modalSectionSelect.innerHTML = '';
+        SECTIONS_META.forEach((sec) => {
+          const opt = document.createElement('option');
+          opt.value = sec.id;
+          opt.textContent = sec.title;
+          if (sec.id === selectedSecId) opt.selected = true;
+          modalSectionSelect.appendChild(opt);
+        });
+      }
+
+      function renderManageModalList() {
+        const secId = modalSectionSelect.value || '1';
+        const sec = SECTIONS_META.find((s) => s.id === secId);
+        const list = machineCatalog[secId] || [];
+
+        modalMachinesList.innerHTML = '';
+
+        if (list.length === 0) {
+          const emptyBox = document.createElement('div');
+          emptyBox.className = 'text-center py-8 text-sm text-slate-500 border border-dashed border-slate-300 rounded-xl';
+          emptyBox.textContent = `No hay máquinas en ${sec ? sec.title : 'esta sección'}. Escribe un nombre arriba para añadir una.`;
+          modalMachinesList.appendChild(emptyBox);
+          return;
+        }
+
+        list.forEach((machine, index) => {
+          const row = document.createElement('div');
+          row.className = 'flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-white';
+
+          const leftSide = document.createElement('div');
+          leftSide.className = 'flex items-center gap-2 flex-1 min-w-0';
+
+          const idxBadge = document.createElement('span');
+          idxBadge.className = 'w-6 h-6 rounded-md bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0';
+          idxBadge.textContent = String(index + 1);
+
+          const nameInput = document.createElement('input');
+          nameInput.type = 'text';
+          nameInput.className = 'flex-1 min-w-0 text-sm font-semibold text-slate-800 border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-corporativo-800';
+          nameInput.value = machine.name;
+          nameInput.setAttribute('aria-label', `Nombre de máquina ${index + 1}`);
+
+          const saveNameBtn = document.createElement('button');
+          saveNameBtn.type = 'button';
+          saveNameBtn.className = 'px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-corporativo-50 text-corporativo-800 border border-corporativo-700/25 hover:bg-corporativo-100 cursor-pointer shrink-0';
+          saveNameBtn.textContent = 'Guardar';
+
+          const commitModalRename = () => {
+            const val = nameInput.value.trim();
+            if (!val) {
+              nameInput.value = machine.name;
+              showToast('El nombre no puede quedar vacío', true);
+              return;
+            }
+            if (val !== machine.name) {
+              renameMachine(secId, machine.id, val);
+            }
+          };
+
+          saveNameBtn.addEventListener('click', commitModalRename);
+          nameInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commitModalRename();
+            }
+          });
+
+          leftSide.appendChild(idxBadge);
+          leftSide.appendChild(nameInput);
+          leftSide.appendChild(saveNameBtn);
+
+          const rightSide = document.createElement('div');
+          rightSide.className = 'flex items-center justify-end gap-1.5 shrink-0';
+
+          const upBtn = document.createElement('button');
+          upBtn.type = 'button';
+          upBtn.disabled = index === 0;
+          upBtn.className = 'px-2 py-1 text-xs font-semibold rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-35 disabled:pointer-events-none cursor-pointer';
+          upBtn.textContent = 'Subir';
+          upBtn.addEventListener('click', () => moveMachineInSection(secId, machine.id, -1));
+
+          const downBtn = document.createElement('button');
+          downBtn.type = 'button';
+          downBtn.disabled = index === list.length - 1;
+          downBtn.className = 'px-2 py-1 text-xs font-semibold rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-35 disabled:pointer-events-none cursor-pointer';
+          downBtn.textContent = 'Bajar';
+          downBtn.addEventListener('click', () => moveMachineInSection(secId, machine.id, 1));
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 cursor-pointer';
+          delBtn.textContent = 'Quitar';
+          delBtn.addEventListener('click', () => requestRemoveMachine(secId, machine.id));
+
+          rightSide.appendChild(upBtn);
+          rightSide.appendChild(downBtn);
+          rightSide.appendChild(delBtn);
+
+          row.appendChild(leftSide);
+          row.appendChild(rightSide);
+          modalMachinesList.appendChild(row);
+        });
+      }
+
+      function openManageModal(preferredSecId = '1') {
+        populateManageSectionSelect(preferredSecId);
+        renderManageModalList();
+        manageModal.classList.remove('hidden');
+        manageModal.classList.add('flex');
+        modalNewMachineInput.focus();
+      }
+
+      function closeManageModal() {
+        manageModal.classList.add('hidden');
+        manageModal.classList.remove('flex');
+      }
+
+      // Modal Nube / Sincronización
+      function openCloudModal() {
+        const cfg = cloudSettings.config || {};
+        cloudEngineSelect.value = cloudSettings.engine || 'rtdb';
+        cloudRoomInput.value = currentRoomCode;
+        document.getElementById('cfg-apiKey').value = cfg.apiKey || '';
+        document.getElementById('cfg-projectId').value = cfg.projectId || '';
+        document.getElementById('cfg-databaseURL').value = cfg.databaseURL || '';
+        document.getElementById('cfg-authDomain').value = cfg.authDomain || '';
+        document.getElementById('cfg-appId').value = cfg.appId || '';
+        cloudTestResult.classList.add('hidden');
+
+        cloudModal.classList.remove('hidden');
+        cloudModal.classList.add('flex');
+      }
+
+      function closeCloudModal() {
+        cloudModal.classList.add('hidden');
+        cloudModal.classList.remove('flex');
+      }
+
+      function readCloudFormValues() {
+        return {
+          engine: cloudEngineSelect.value === 'firestore' ? 'firestore' : 'rtdb',
+          room: normalizeRoomCode(cloudRoomInput.value || currentRoomCode),
+          config: {
+            apiKey: document.getElementById('cfg-apiKey').value.trim(),
+            projectId: document.getElementById('cfg-projectId').value.trim(),
+            databaseURL: document.getElementById('cfg-databaseURL').value.trim(),
+            authDomain: document.getElementById('cfg-authDomain').value.trim(),
+            appId: document.getElementById('cfg-appId').value.trim()
+          }
+        };
+      }
+
+      function setCloudTestBanner(ok, text) {
+        cloudTestResult.className = ok
+          ? 'rounded-lg p-3 text-xs font-medium leading-relaxed bg-emerald-50 text-emerald-900 border border-emerald-200'
+          : 'rounded-lg p-3 text-xs font-medium leading-relaxed bg-rose-50 text-rose-900 border border-rose-200';
+        cloudTestResult.textContent = text;
+      }
+
+      async function testCloudConnectionFromForm() {
+        const formVal = readCloudFormValues();
+        if (!formVal.config.apiKey || !formVal.config.projectId) {
+          setCloudTestBanner(false, 'Faltan datos obligatorios: ingresa apiKey y projectId.');
+          return;
+        }
+        if (formVal.engine === 'rtdb' && !formVal.config.databaseURL) {
+          setCloudTestBanner(false, 'Para Realtime Database debes ingresar databaseURL (o seleccionar Cloud Firestore).');
+          return;
+        }
+
+        try {
+          setCloudTestBanner(true, 'Cargando SDK y probando conexión con Firebase...');
+          await ensureFirebaseSdkLoaded(formVal.engine);
+
+          const testAppName = `bitacora-test-${Date.now()}`;
+          const testApp = window.firebase.initializeApp(formVal.config, testAppName);
+
+          try {
+            if (formVal.engine === 'firestore') {
+              const fs = testApp.firestore();
+              await fs.collection('bitacoras_turno').doc(formVal.room).set(
+                { ultimaPrueba: Date.now(), sala: formVal.room },
+                { merge: true }
+              );
+            } else {
+              const rtdb = testApp.database();
+              await rtdb.ref(`bitacoras_turno/${formVal.room}/ultimaPrueba`).set(Date.now());
+            }
+            setCloudTestBanner(
+              true,
+              `Conexión exitosa con "${formVal.room}" (${formVal.engine === 'firestore' ? 'Cloud Firestore' : 'Realtime Database'}).`
+            );
+          } finally {
+            if (testApp && typeof testApp.delete === 'function') {
+              testApp.delete().catch(() => {});
+            }
+          }
+        } catch (err) {
+          setCloudTestBanner(false, translateFirebaseError(err));
+        }
+      }
+
+      // Listeners de sala y red
+      roomCodeInput.value = currentRoomCode;
+      if (roomPillHeader) {
+        roomPillHeader.textContent = `Sala: ${currentRoomCode}`;
+      }
+
+      document.getElementById('btn-apply-room').addEventListener('click', () => {
+        switchRoom(roomCodeInput.value);
+      });
+      roomCodeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          switchRoom(roomCodeInput.value);
+        }
+      });
+
+      document.getElementById('btn-copy-room-link').addEventListener('click', async () => {
+        const code = normalizeRoomCode(roomCodeInput.value || currentRoomCode);
+        let shareUrl = window.location.href;
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.set('sala', code);
+          shareUrl = url.toString();
+        } catch (e) {
+          shareUrl = `Sala: ${code}`;
+        }
+
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(shareUrl);
+            showToast(`Enlace de sala "${code}" copiado`);
+            return;
+          }
+        } catch (e) {
+          // Respaldo
+        }
+
+        const temp = document.createElement('input');
+        temp.value = shareUrl;
+        document.body.appendChild(temp);
+        temp.select();
+        try {
+          document.execCommand('copy');
+          showToast(`Enlace de sala "${code}" copiado`);
+        } catch (e) {
+          showToast(`Código de sala: ${code}`, false);
+        }
+        document.body.removeChild(temp);
+      });
+
+      window.addEventListener('online', () => {
+        isOnlineBrowser = true;
+        if (cloudSettings.enabled) {
+          connectRealtimeRoom();
+          flushPendingCloudSync();
+          showToast('Conexión recuperada: reintentando envío de pendientes');
+        }
+      });
+
+      window.addEventListener('offline', () => {
+        isOnlineBrowser = false;
+        if (cloudSettings.enabled) {
+          setSyncIndicator('offline', `Sin señal · ${currentRoomCode}`);
+          showToast('Sin conexión: cambios guardados en cola de pendientes', false);
+        }
+      });
+
+      // Reintento periódico automático si hay pendientes y red disponible
+      retryIntervalId = setInterval(() => {
+        if (cloudSettings.enabled && isOnlineBrowser && pendientes.length > 0) {
+          flushPendingCloudSync();
+        }
+      }, 8000);
+
+      // Listeners modal Nube / Sincronización
+      document.getElementById('btn-cloud-config').addEventListener('click', openCloudModal);
+      document.getElementById('btn-close-cloud-modal').addEventListener('click', closeCloudModal);
+      cloudModal.addEventListener('click', (e) => {
+        if (e.target === cloudModal) closeCloudModal();
+      });
+
+      document.getElementById('btn-parse-pasted-config').addEventListener('click', () => {
+        const parsed = parseFirebaseConfigText(cloudPasteConfig.value);
+        if (!parsed) {
+          setCloudTestBanner(false, 'No se detectaron campos válidos en el texto pegado.');
+          return;
+        }
+        if (parsed.apiKey) document.getElementById('cfg-apiKey').value = parsed.apiKey;
+        if (parsed.projectId) document.getElementById('cfg-projectId').value = parsed.projectId;
+        if (parsed.databaseURL) {
+          document.getElementById('cfg-databaseURL').value = parsed.databaseURL;
+          cloudEngineSelect.value = 'rtdb';
+        }
+        if (parsed.authDomain) document.getElementById('cfg-authDomain').value = parsed.authDomain;
+        if (parsed.appId) document.getElementById('cfg-appId').value = parsed.appId;
+        setCloudTestBanner(true, 'Campos cargados desde la configuración pegada.');
+      });
+
+      document.getElementById('btn-test-cloud').addEventListener('click', testCloudConnectionFromForm);
+
+      document.getElementById('btn-save-cloud').addEventListener('click', () => {
+        const formVal = readCloudFormValues();
+        if (!formVal.config.apiKey || !formVal.config.projectId) {
+          setCloudTestBanner(false, 'Ingresa al menos apiKey y projectId para guardar la configuración.');
+          return;
+        }
+        if (formVal.engine === 'rtdb' && !formVal.config.databaseURL) {
+          setCloudTestBanner(false, 'Ingresa databaseURL para Realtime Database o selecciona Cloud Firestore.');
+          return;
+        }
+
+        saveCloudSettings({
+          enabled: true,
+          engine: formVal.engine,
+          config: formVal.config
+        });
+
+        const roomChanged = formVal.room !== currentRoomCode;
+        currentRoomCode = formVal.room;
+        roomCodeInput.value = currentRoomCode;
+        if (roomPillHeader) roomPillHeader.textContent = `Sala: ${currentRoomCode}`;
+        try {
+          localStorage.setItem(ROOM_STORAGE_KEY, currentRoomCode);
+        } catch (e) {}
+
+        if (roomChanged) {
+          setupBroadcastChannel();
+          loadAllFromStorage(currentRoomCode);
+          syncHeaderInputs();
+          renderSections();
+        }
+
+        closeCloudModal();
+        connectRealtimeRoom();
+        saveAllToStorage(true);
+        showToast(`Configuración guardada para sala ${currentRoomCode}`);
+      });
+
+      document.getElementById('btn-disconnect-cloud').addEventListener('click', () => {
+        detachLiveListener();
+        saveCloudSettings({
+          enabled: false,
+          engine: cloudSettings.engine || 'rtdb',
+          config: cloudSettings.config || {}
+        });
+        setSyncIndicator('local', `Modo local · ${currentRoomCode}`);
+        closeCloudModal();
+        showToast('Firebase desactivado; se mantiene guardado local y BroadcastChannel');
+      });
+
+      // Listeners de cabecera y notas
+      fechaHoraInput.addEventListener('input', (e) => {
+        turnState.fechaHora = e.target.value;
+        saveAllToStorage();
+      });
+
+      document.getElementById('btn-now').addEventListener('click', () => {
+        const nowVal = getCurrentLocalDateTimeValue();
+        turnState.fechaHora = nowVal;
+        fechaHoraInput.value = nowVal;
+        saveAllToStorage();
+        showToast('Fecha y hora actualizadas');
+      });
+
+      turnoInput.addEventListener('change', (e) => {
+        turnState.turno = e.target.value;
+        saveAllToStorage();
+      });
+
+      entregaInput.addEventListener('input', (e) => {
+        turnState.entrega = e.target.value;
+        saveAllToStorage();
+      });
+
+      recibeInput.addEventListener('input', (e) => {
+        turnState.recibe = e.target.value;
+        saveAllToStorage();
+      });
+
+      notasInput.addEventListener('input', (e) => {
+        turnState.notas = e.target.value;
+        saveAllToStorage();
+      });
+
+      // Buscador y navegación
+      searchInput.addEventListener('input', (e) => {
+        applySearchFilter(e.target.value);
+      });
+
+      clearSearchBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        applySearchFilter('');
+        searchInput.focus();
+      });
+
+      document.querySelectorAll('.jump-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetSelector = btn.getAttribute('data-jump');
+          const targetEl = document.querySelector(targetSelector);
+          if (!targetEl) return;
+
+          if (targetEl.classList.contains('hidden')) {
+            searchInput.value = '';
+            applySearchFilter('');
+          }
+
+          const headerEl = document.querySelector('header');
+          const headerOffset = (headerEl ? headerEl.offsetHeight : 80) + 16;
+          const elementPosition = targetEl.getBoundingClientRect().top + window.scrollY;
+          window.scrollTo({
+            top: Math.max(0, elementPosition - headerOffset),
+            behavior: 'smooth'
+          });
+        });
+      });
+
+      // Acciones de barra superior
+      document.getElementById('btn-manage-machines').addEventListener('click', () => {
+        openManageModal('1');
+      });
+
+      document.getElementById('btn-copy-summary').addEventListener('click', copySummaryToClipboard);
+      document.getElementById('btn-export-json').addEventListener('click', exportBackupJson);
+
+      document.getElementById('btn-import-json').addEventListener('click', () => {
+        importJsonInput.value = '';
+        importJsonInput.click();
+      });
+
+      importJsonInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) handleImportJsonFile(file);
+      });
+
+      document.getElementById('btn-print-pdf').addEventListener('click', () => {
+        window.print();
+      });
+
+      // Gestor modal de máquinas
+      modalSectionSelect.addEventListener('change', () => {
+        renderManageModalList();
+      });
+
+      modalAddForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const secId = modalSectionSelect.value || '1';
+        const val = modalNewMachineInput.value.trim();
+        if (!val) {
+          showToast('Escribe el nombre de la nueva máquina', true);
+          modalNewMachineInput.focus();
+          return;
+        }
+        addMachineToSection(secId, val);
+        modalNewMachineInput.value = '';
+        modalNewMachineInput.focus();
+      });
+
+      document.getElementById('btn-restore-defaults').addEventListener('click', restoreDefaultCatalog);
+      document.getElementById('btn-close-manage-modal').addEventListener('click', closeManageModal);
+      document.getElementById('btn-done-manage-modal').addEventListener('click', closeManageModal);
+
+      manageModal.addEventListener('click', (e) => {
+        if (e.target === manageModal) closeManageModal();
+      });
+
+      // Modal limpiar turno
+      const clearModal = document.getElementById('clear-modal');
+      document.getElementById('btn-clear-form').addEventListener('click', () => {
+        clearModal.classList.remove('hidden');
+        clearModal.classList.add('flex');
+      });
+
+      document.getElementById('btn-cancel-clear').addEventListener('click', () => {
+        clearModal.classList.add('hidden');
+        clearModal.classList.remove('flex');
+      });
+
+      document.getElementById('btn-confirm-clear').addEventListener('click', () => {
+        clearModal.classList.add('hidden');
+        clearModal.classList.remove('flex');
+        clearTurnFieldsKeepMachines();
+      });
+
+      clearModal.addEventListener('click', (e) => {
+        if (e.target === clearModal) {
+          clearModal.classList.add('hidden');
+          clearModal.classList.remove('flex');
+        }
+      });
+
+      // Modal confirmación genérica
+      btnActionCancel.addEventListener('click', closeConfirmDialog);
+      btnActionAccept.addEventListener('click', () => {
+        const fn = pendingConfirmCallback;
+        closeConfirmDialog();
+        if (fn) fn();
+      });
+      actionConfirmModal.addEventListener('click', (e) => {
+        if (e.target === actionConfirmModal) closeConfirmDialog();
+      });
+
+      // Modal copiar resumen
+      const copyModal = document.getElementById('copy-modal');
+      document.getElementById('btn-close-copy-modal').addEventListener('click', () => {
+        copyModal.classList.add('hidden');
+        copyModal.classList.remove('flex');
+      });
+
+      document.getElementById('btn-copy-from-modal').addEventListener('click', () => {
+        const textarea = document.getElementById('copy-fallback-textarea');
+        textarea.focus();
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          showToast('Resumen copiado');
+        } catch (err) {
+          showToast('Usa Ctrl+C o Cmd+C para copiar', false);
+        }
+      });
+
+      copyModal.addEventListener('click', (e) => {
+        if (e.target === copyModal) {
+          copyModal.classList.add('hidden');
+          copyModal.classList.remove('flex');
+        }
+      });
+
+      // Arranque inmediato y resiliente de la aplicación
+      setupBroadcastChannel();
+      loadAllFromStorage(currentRoomCode);
+      syncHeaderInputs();
+      renderSections();
+      saveLocalRoomData(currentRoomCode);
+
+      if (cloudSettings.enabled) {
+        connectRealtimeRoom();
+      } else {
+        setSyncIndicator('local', `Modo local · ${currentRoomCode}`);
+      }
+    })();
+  </script>
+</body>
+</html>
